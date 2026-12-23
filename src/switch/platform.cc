@@ -283,7 +283,7 @@ int main(int argc, char** argv) {
   chdir("sdmc:/");
   // The GPU driver's messages. Its own file, as its writes do not use our lock.
   if (freopen("sdmc:" ROOT "/gpu.log", "w", stderr)) setvbuf(stderr, nullptr, _IOLBF, 0);
-  PlatformLog("OunceTube " VERSION "\n");
+  PlatformLog("OunceTube " VERSION ", built with JIT " JIT "\n");
   consoleUpdate(nullptr);
 
   SocketInitConfig sockets = *socketGetDefaultInitConfig();

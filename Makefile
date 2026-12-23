@@ -2,6 +2,11 @@
 # make PLATFORM=switch   the NRO
 PLATFORM ?= switch
 VERSION := $(shell cat VERSION)
+# Whether V8 compiles JavaScript: on or off. The file is for releases; JIT=on overrides it.
+JIT := $(or $(JIT),$(shell cat JIT))
+ifeq ($(filter on off,$(JIT)),)
+$(error JIT must be on or off, not "$(JIT)")
+endif
 SB := third_party/cobalt25
 S := $(SB)/starboard
 B := build/$(PLATFORM)
@@ -75,6 +80,11 @@ CXXFLAGS := -std=gnu++17 -O2 -g -fsigned-char -include time.h -MMD -MP $(FLAGS) 
 $B/src/%.o: CXXFLAGS += -Wall
 $B/src/switch/platform.o: CXXFLAGS += -DVERSION='"$(VERSION)"'
 $B/src/switch/platform.o: VERSION
+$B/src/switch/platform.o $B/src/switch/code_memory.o: CXXFLAGS += -DJIT='"$(JIT)"'
+$B/src/switch/platform.o $B/src/switch/code_memory.o: $B/jit
+$B/jit: FORCE
+	@mkdir -p $B
+	@echo $(JIT) | cmp -s - $@ || echo $(JIT) > $@
 $B/src/loader/page_script.o: src/loader/screen.js
 $(patsubst %.cc,$B/%.o,$(PLAYER)): CXXFLAGS += -include src/sb/player_thread.h -DPLAYER_THREADS
 $B/$S/shared/gles/system_gles3.o: CXXFLAGS += -DSbGetGlesInterface=SystemGlesInterface
@@ -114,7 +124,7 @@ $B/ouncetube.nro: $B/ouncetube.elf $B/ouncetube.nacp assets/icon.jpg
 	elf2nro $< $@ --nacp=$B/ouncetube.nacp --icon=assets/icon.jpg
 clean:
 	rm -rf $B
-.PHONY: all clean dist test zip
+.PHONY: all clean dist test zip FORCE
 .DEFAULT_GOAL := all
 -include $(OBJECTS:.o=.d) $(STUB_OBJECTS:.o=.d)
 

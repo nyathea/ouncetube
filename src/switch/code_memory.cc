@@ -27,7 +27,11 @@ u64 Info(InfoType type) {
 }  // namespace
 
 bool PlatformCodeWindows(uint64_t* begin, uint64_t* end) {
-  if (!access((std::string(PlatformRoot()) + "/no_jit").c_str(), F_OK)) return false;
+  // The build says whether to, and an empty file on the SD card overrides it.
+  const auto exists = [](const char* name) { return !access((std::string(PlatformRoot()) + name).c_str(), F_OK); };
+  const bool wanted = !exists("/no_jit") && (exists("/jit") || !strcmp(JIT, "on"));
+  SB_LOG(INFO) << "JIT: " << (wanted ? "wanted" : "off");
+  if (!wanted) return false;
   // Code can be anywhere but in these.
   const u64 taken[][2] = {{Info(InfoType_AliasRegionAddress), Info(InfoType_AliasRegionSize)},
                           {Info(InfoType_HeapRegionAddress), Info(InfoType_HeapRegionSize)},

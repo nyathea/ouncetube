@@ -8,7 +8,15 @@ copies work too: `RELEASE` (Cobalt, unpacked), `FFMPEG_SOURCE` and `TIZENTUBE`.
 
 `tools/release.sh 0.13.0` sets the version, commits, tags and pushes. The workflow in
 `.github/workflows` then builds and publishes it. Every push to main is built as well,
-and its zip is on the run's page. TizenTube is GPL-3.0 and FFmpeg's decoder LGPL-2.1, so
+and its zip is on the run's page.
+
+A release has no JIT unless it is made with `tools/release.sh 0.13.0 --jit`, which puts
+`on` into the file `JIT`. For one build, use `JIT=on ./build.sh`, `make JIT=on` or the choice in
+"Run workflow" on GitHub. On the console, an empty file `jit` or `no_jit` in
+`sdmc:/switch/ouncetube/` overrides the build; `no_jit` wins. The first line of the log says
+how it was built.
+
+TizenTube is GPL-3.0 and FFmpeg's decoder LGPL-2.1, so
 who shares a build must also offer their source: `licenses/SOURCES.txt` in the package
 says where it is.
 
