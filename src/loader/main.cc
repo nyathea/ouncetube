@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "application.h"
+#include "code_memory.h"
 #include "image.h"
 #include "page_script.h"
 #include "platform.h"
@@ -69,6 +70,12 @@ int CobaltMain(int argc, char** argv) {
   for (char* argument : arguments) all.push_back(argument);
   if (!PlatformInitialize()) return 1;
   ForgetStoredSplashScreen();
+  const bool jit = CodeMemoryStart();
+  SB_LOG(INFO) << "JIT: " << (jit ? "on" : "off");
+  // A block of code is not there while it changes. V8's helper threads for
+  // garbage collection would read it then, so the page's thread does it all.
+  static char one_thread[] = "--v8_flags=--single-threaded-gc";
+  if (jit) all.push_back(one_thread);
   all.push_back(PageScriptExists() ? no_server : no_debugger);
   int result;
   {

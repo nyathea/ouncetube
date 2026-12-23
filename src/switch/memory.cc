@@ -7,6 +7,7 @@
 #include <map>
 #include <mutex>
 
+#include "code_memory.h"
 #include "starboard/common/log.h"
 #include "starboard/memory.h"
 
@@ -95,6 +96,8 @@ void Release(u64 begin, u64 end) {
 
 void* SbMemoryMap(int64_t size_bytes, int flags, const char*) {
   if (size_bytes <= 0 || flags & kSbMemoryMapProtectExec) return SB_MEMORY_MAP_FAILED;
+  if (flags == kSbMemoryMapProtectReserved)
+    if (void* window = CodeMemoryReserve(size_bytes)) return window;
   const u64 size = (size_bytes + kPage - 1) & ~(kPage - 1);
   std::lock_guard<std::mutex> lock(g_mutex);
   if (!g_arena) CreateArena();
@@ -114,6 +117,7 @@ void* SbMemoryMap(int64_t size_bytes, int flags, const char*) {
 bool SbMemoryUnmap(void* pointer, int64_t size_bytes) {
   const u64 address = reinterpret_cast<u64>(pointer);
   if (size_bytes <= 0) return false;
+  if (CodeMemoryContains(address)) return CodeMemoryRelease(address, size_bytes);
   const u64 size = (size_bytes + kPage - 1) & ~(kPage - 1);
   std::lock_guard<std::mutex> lock(g_mutex);
   if (!InArena(address, size)) return false;
@@ -127,7 +131,10 @@ bool SbMemoryUnmap(void* pointer, int64_t size_bytes) {
 }
 
 bool SbMemoryProtect(void* pointer, int64_t size_bytes, int flags) {
-  if (size_bytes <= 0 || flags & kSbMemoryMapProtectExec) return false;
+  if (size_bytes <= 0) return false;
+  if (CodeMemoryContains(reinterpret_cast<u64>(pointer)))
+    return CodeMemoryProtect(reinterpret_cast<u64>(pointer), size_bytes, flags);
+  if (flags & kSbMemoryMapProtectExec) return false;
   const u64 size = (size_bytes + kPage - 1) & ~(kPage - 1);
   std::lock_guard<std::mutex> lock(g_mutex);
   return InArena(reinterpret_cast<u64>(pointer), size) && Protect(reinterpret_cast<u64>(pointer), size, flags);

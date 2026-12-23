@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "code_memory.h"
 #include "platform.h"
 #include "redact.h"
 #include "starboard/common/configuration_defaults.h"
@@ -17,7 +18,7 @@
 
 namespace {
 const char* RasterizerType() { return "direct-gles"; }
-bool DisableJit() { return false; }              // V8 runs its interpreter.
+bool EnableJit() { return CodeMemoryEnabled(); }  // Else V8 only interprets.
 
 // The animation that comes with Cobalt, in content/web.
 const char* SplashScreenUrl() { return "file:///cobalt/browser/splash_screen/youtube_splash_screen.html"; }
@@ -33,7 +34,7 @@ const CobaltExtensionConfigurationApi kConfiguration = {
     &d::CobaltSoftwareSurfaceCacheSizeInBytesDefault, &d::CobaltImageCacheCapacityMultiplierWhenPlayingVideoDefault,
     &d::CobaltSkiaGlyphAtlasWidthDefault, &d::CobaltSkiaGlyphAtlasHeightDefault,
     &d::CobaltJsGarbageCollectionThresholdInBytesDefault, &d::CobaltReduceCpuMemoryByDefault,
-    &d::CobaltReduceGpuMemoryByDefault, &d::CobaltGcZealDefault, &RasterizerType, &DisableJit,
+    &d::CobaltReduceGpuMemoryByDefault, &d::CobaltGcZealDefault, &RasterizerType, &EnableJit,
     &d::CobaltFallbackSplashScreenTopicsDefault, &d::CobaltCanStoreCompiledJavascriptDefault,
 };
 
