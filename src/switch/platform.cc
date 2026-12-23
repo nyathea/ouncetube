@@ -92,6 +92,18 @@ uint32_t ReadController(PadState* pad) {
   }
   return held | stick;
 }
+
+void ReadTouch() {
+  static InputTapState taps;
+  HidTouchScreenState state{};
+  InputFinger fingers[16];
+  int count = 0;
+  if (hidGetTouchScreenStates(&state, 1))
+    for (; count < state.count && count < 16; ++count)
+      fingers[count] = {state.touches[count].finger_id, state.touches[count].x, state.touches[count].y};
+  float x, y;
+  if (taps.Update(fingers, count, &x, &y)) InputTap(x, y);
+}
 }  // namespace
 
 extern "C" {
@@ -360,6 +372,7 @@ int main(int argc, char** argv) {
   padConfigureInput(1, HidNpadStyleSet_NpadStandard);
   PadState pad;
   padInitializeDefault(&pad);
+  hidInitializeTouchScreen();
   bool told = false;
   unsigned frame = 0;
   // The screen stays black until Cobalt draws, normally for half a second. Only
@@ -386,6 +399,7 @@ int main(int argc, char** argv) {
     if (g_display == kGiven) {
       if (g_finished) Leave(thread);  // The user chose to exit.
       InputUpdate(ReadController(&pad));
+      ReadTouch();
       int width, height;
       if (SbWindowIsValid(CurrentWindow()) && ScreenSize(&width, &height)) WindowResized(width, height);
       svcSleepThread(16'000'000);

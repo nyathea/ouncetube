@@ -43,6 +43,20 @@ void CobaltApplication::SendKey(SbWindow window, int key, bool press) {
   Inject(new Event(kSbEventTypeInput, data, &DeleteDestructor<SbInputData>));
 }
 
+void CobaltApplication::SendTouch(SbWindow window, bool press, float x, float y) {
+  SbInputData* data = new SbInputData();
+  data->window = window;
+  data->type = press ? kSbInputEventTypePress : kSbInputEventTypeUnpress;
+  data->device_type = kSbInputDeviceTypeTouchScreen;
+  data->device_id = 2;
+  data->key = kSbKeyMouse1;
+  data->position = {x, y};
+  data->pressure = NAN;
+  data->size = {NAN, NAN};
+  data->tilt = {NAN, NAN};
+  Inject(new Event(kSbEventTypeInput, data, &DeleteDestructor<SbInputData>));
+}
+
 void CobaltApplication::SendWindowSize(SbWindow window) {
   SbEventWindowSizeChangedData* data = new SbEventWindowSizeChangedData();
   data->window = window;
@@ -53,6 +67,15 @@ void CobaltApplication::SendWindowSize(SbWindow window) {
 void WindowResized(int width, int height) {
   std::lock_guard<std::mutex> lock(g_mutex);
   if (g_application && WindowSetSize(width, height)) g_application->SendWindowSize(CurrentWindow());
+}
+
+void InputTap(float x, float y) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  const SbWindow window = CurrentWindow();
+  SbWindowSize size;
+  if (!g_application || !SbWindowIsValid(window) || !SbWindowGetSize(window, &size)) return;
+  g_application->SendTouch(window, true, x * size.width, y * size.height);
+  g_application->SendTouch(window, false, x * size.width, y * size.height);
 }
 
 void InputUpdate(uint32_t held) {

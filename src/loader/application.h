@@ -7,5 +7,6 @@ class CobaltApplication : public starboard::stub::ApplicationStub {
   explicit CobaltApplication(SbEventHandleCallback callback);
   ~CobaltApplication() override;
   void SendKey(SbWindow window, int key, bool press);
+  void SendTouch(SbWindow window, bool press, float x, float y);
   void SendWindowSize(SbWindow window);
 };

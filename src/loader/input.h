@@ -34,5 +34,25 @@ class InputState {
 // back, so that a diagonal does not flicker.
 uint32_t InputStickDirection(float x, float y, uint32_t previous);
 
+// Finds taps: one finger that leaves about where it came. YouTube's page does
+// not know swipes, so they do nothing.
+struct InputFinger {
+  uint32_t id, x, y;  // From the top left, in the units of the touch screen.
+};
+class InputTapState {
+ public:
+  // Returns if a tap has just ended, and then where, 0 to 1.
+  bool Update(const InputFinger* fingers, int count, float* x, float* y);
+
+ private:
+  enum { kNone, kDown, kNoTap } state_ = kNone;
+  InputFinger first_ = {};
+  // The touch screen has 1280x720 units, however large the picture is. If it
+  // should have 1920x1080, the first finger outside changes this.
+  uint32_t width_ = 1280, height_ = 720;
+};
+
 // Sends the changes to Cobalt, if it has its window. From one thread.
 void InputUpdate(uint32_t held);
+// Touches the page for a moment. The place counts from the top left, 0 to 1.
+void InputTap(float x, float y);

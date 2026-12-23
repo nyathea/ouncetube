@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <vector>
 #include "input.h"
 #include "starboard/key.h"
 #define CHECK(x) do { if (!(x)) { printf("FAILED line %d: %s\n", __LINE__, #x); return 1; } } while (0)
@@ -29,5 +30,17 @@ int main() {
   CHECK(InputStickDirection(0.68f, 0.72f, kInputRight) == kInputRight);  // A diagonal keeps its direction.
   CHECK(InputStickDirection(0.5f, 0, 0) == 0 && InputStickDirection(0.5f, 0, kInputRight) == kInputRight);
   CHECK(InputStickDirection(0.3f, 0, kInputRight) == 0 && InputStickDirection(-0.9f, 0, kInputRight) == kInputLeft);
+
+  InputTapState t;
+  float x = 0, y = 0;
+  const auto touch = [&](std::vector<InputFinger> fingers) { return t.Update(fingers.data(), fingers.size(), &x, &y); };
+  CHECK(!touch({}) && !touch({{7, 640, 180}}) && !touch({{7, 650, 190}}) && touch({}) && x == 0.5f && y == 0.25f);
+  CHECK(!touch({}));                                                                   // Once.
+  CHECK(!touch({{7, 640, 180}}) && !touch({{7, 700, 180}}) && !touch({}));               // A swipe,
+  CHECK(!touch({{7, 640, 180}}) && !touch({{7, 640, 260}}) && !touch({{7, 640, 180}}) && !touch({}));  // there and back,
+  CHECK(!touch({{7, 640, 180}}) && !touch({{7, 640, 180}, {3, 9, 9}}) && !touch({{7, 640, 180}}) && !touch({}));  // or two fingers.
+  CHECK(!touch({{1, 1280, 720}}) && touch({}) && x == 1 && y == 1);
+  CHECK(!touch({{1, 960, 1080}}) && touch({}) && x == 0.5f && y == 1);  // 1920x1080 from here on.
+  CHECK(!touch({{1, 480, 540}}) && touch({}) && x == 0.25f && y == 0.5f);
   puts("input: ok");
 }

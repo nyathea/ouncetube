@@ -2,6 +2,7 @@
 
 #include <math.h>
 
+#include "starboard/common/log.h"
 #include "starboard/key.h"
 
 namespace {
@@ -53,4 +54,28 @@ uint32_t InputStickDirection(float x, float y, uint32_t previous) {
     return previous;
   if (fabsf(x) >= fabsf(y)) return x > kStickPress ? kInputRight : x < -kStickPress ? kInputLeft : 0;
   return y > kStickPress ? kInputUp : y < -kStickPress ? kInputDown : 0;
+}
+
+bool InputTapState::Update(const InputFinger* fingers, int count, float* x, float* y) {
+  if (count <= 0) {
+    const bool tap = state_ == kDown;
+    state_ = kNone;
+    *x = static_cast<float>(first_.x) / width_;
+    *y = static_cast<float>(first_.y) / height_;
+    return tap;
+  }
+  for (int i = 0; i < count; ++i) {
+    if (width_ == 1920 || (fingers[i].x <= width_ && fingers[i].y <= height_)) continue;
+    SB_LOG(INFO) << "The touch screen has 1920x1080 units: " << fingers[i].x << "," << fingers[i].y;
+    width_ = 1920;
+    height_ = 1080;
+  }
+  if (state_ == kNone) {
+    state_ = kDown;
+    first_ = fingers[0];
+  }
+  const int64_t dx = static_cast<int64_t>(fingers[0].x) - first_.x, dy = static_cast<int64_t>(fingers[0].y) - first_.y;
+  const int64_t most = width_ / 40;
+  if (count > 1 || fingers[0].id != first_.id || dx * dx + dy * dy > most * most) state_ = kNoTap;
+  return false;
 }

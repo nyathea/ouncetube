@@ -73,6 +73,11 @@ HOME Menu comes instead. kaiHEN writes what a program left behind to
 a playing video above 1080p to 1080p, and takes the larger sizes out of the quality menu;
 docked again, both come back.
 
+## Touch
+
+Cobalt gets a tap as a press and release of a pointer, which YouTube's page understands.
+It does not know swipes, so they do nothing. In the test bed, `KEYS="9:900x500"` taps.
+
 ## TizenTube
 
 It runs in the page from `content/web/debug_backend/tizentube.js`; without that file

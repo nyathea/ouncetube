@@ -21,6 +21,8 @@ same again. The sign-in stays.
 
 Press + to close it and go back to the homebrew menu.
 
+The touch screen works for taps: on videos, buttons and a video's progress bar.
+
 ## Building
 
 With [Docker](https://docs.docker.com/get-docker/) and git, on Linux, macOS or WSL:
