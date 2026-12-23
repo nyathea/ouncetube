@@ -7,7 +7,9 @@
 #include <switch2/video/decoder.h>
 #endif
 
+#include <atomic>
 #include <chrono>
+#include <iterator>
 #include <vector>
 
 #include "avc.h"
@@ -26,22 +28,39 @@ constexpr int64_t kLastFrameTimeout = 500'000;  // us
 constexpr int kMaxErrors = 10;
 
 std::string Describe(Result rc) { return starboard::FormatString("%04d-%04d", 2000 + R_MODULE(rc), R_DESCRIPTION(rc)); }
+
+// How to ask for pictures. Large VP9 ones in rows give 2111-2003 on the first
+// and no more, as all AV1 does; the hardware writes those in the GPU's blocks.
+struct Way {
+  const char* name;
+  ViddecTilingMode tiling;
+  u64 max_sample_size;  // 0: libounce chooses.
+};
+constexpr Way kSmallWays[] = {{"rows", ViddecTilingMode_PitchLinear, 0}, {"blocks", ViddecTilingMode_BlockLinear, 0}};
+constexpr Way kLargeWays[] = {{"blocks", ViddecTilingMode_BlockLinear, 0},
+                              {"blocks, 4 MB samples", ViddecTilingMode_BlockLinear, 4 << 20},
+                              {"rows, 4 MB samples", ViddecTilingMode_PitchLinear, 4 << 20}};
+std::atomic<size_t> g_small_way, g_large_way;  // The last one that worked, or the first.
 }  // namespace
 
-// The hardware decoder for one size of picture.
+// The hardware decoder for one size of picture. If it fails before the first
+// picture, there can be another way to ask for them.
 class HardwareVideoDecoder::Session {
  public:
   ~Session() { Close(); }
 
   Result Open(SbMediaVideoCodec codec, int width, int height, const std::vector<uint8_t>& parameters) {
     Close();
+    large_ = width > 1920 || height > 1920 || (width > 1080 && height > 1080);
+    const Way& way = large_ ? kLargeWays[WayIndex()] : kSmallWays[WayIndex()];
     const int64_t start = starboard::CurrentMonotonicTime();
     VideoDecoderConfig config = {};
     config.codec = codec == kSbMediaVideoCodecH264 ? ViddecCodec_H264 : ViddecCodec_Vp9;
     config.width = width;
     config.height = height;
     config.image_count = kImages;
-    config.tiling = ViddecTilingMode_PitchLinear;
+    config.tiling = way.tiling;
+    config.max_sample_size = way.max_sample_size;
     config.codec_config = parameters.data();
     config.codec_config_size = parameters.size();
     Result rc = videoDecoderCreate(&decoder_, &config);
@@ -51,17 +70,29 @@ class HardwareVideoDecoder::Session {
       rc = videoDecoderCreate(&decoder_, &config);
     }
     SB_LOG(INFO) << "Video decoder " << (config.codec == ViddecCodec_H264 ? "H.264 " : "VP9 ") << width << "x" << height
-                 << ": " << (R_SUCCEEDED(rc) ? "ok" : Describe(rc)) << ", "
+                 << " in " << way.name << ": " << (R_SUCCEEDED(rc) ? "ok" : Describe(rc)) << ", "
                  << (starboard::CurrentMonotonicTime() - start) / 1000 << " ms";
     if (R_FAILED(rc)) return rc;
     open_ = true;
     progress_ = starboard::CurrentMonotonicTime();
-    pending_ = 0;
+    pending_ = errors_ = pictures_ = 0;
+    copy_time_ = 0;
     ended_ = false;
     return rc;
   }
+  // Another way for the next Open(), or false if all were tried.
+  bool NextWay() {
+    const size_t count = large_ ? std::size(kLargeWays) : std::size(kSmallWays);
+    if (++failed_ways_ >= count) return false;
+    std::atomic<size_t>& way = large_ ? g_large_way : g_small_way;
+    way = (way + 1) % count;
+    return true;
+  }
+  bool large() const { return large_; }
   void Close() {
     if (open_) videoDecoderClose(&decoder_);
+    if (open_ && pictures_)
+      SB_LOG(INFO) << "Video decoder closed after " << pictures_ << " pictures, copied in " << copy_time_ / pictures_ << " us each";
     open_ = false;
   }
 
@@ -86,12 +117,20 @@ class HardwareVideoDecoder::Session {
       }
       return nullptr;
     }
-    errors_ = 0;
     if (pending_) --pending_;
     progress_ = starboard::CurrentMonotonicTime();
     ended_ = frame.end_of_stream;
     starboard::scoped_refptr<Nv12Frame> copy;
-    if (frame.width && frame.height && frame.planes[0] && frame.planes[1]) {
+    const int64_t start = progress_;
+    if (frame.width && frame.height && frame.tiling == ViddecTilingMode_BlockLinear) {
+      copy = new Nv12Frame(frame.timestamp_ns / 1000, frame.width, frame.height);
+      const Result copied = videoDecoderCopyFrame(&decoder_, &frame, copy->y(), copy->stride, copy->uv(), copy->stride);
+      if (R_FAILED(copied)) {
+        ++errors_;
+        SB_LOG(ERROR) << "Video picture " << frame.width << "x" << frame.height << ": " << Describe(copied);
+        copy = nullptr;
+      }
+    } else if (frame.width && frame.height && frame.planes[0] && frame.planes[1]) {
       copy = new Nv12Frame(frame.timestamp_ns / 1000, frame.width, frame.height);
       for (int row = 0; row < copy->height; ++row)
         memcpy(copy->y() + row * copy->stride, frame.planes[0] + row * frame.pitches[0], copy->width);
@@ -99,6 +138,12 @@ class HardwareVideoDecoder::Session {
         memcpy(copy->uv() + row * copy->stride, frame.planes[1] + row * frame.pitches[1], copy->stride);
     }
     videoDecoderReleaseFrame(&decoder_, &frame);
+    if (copy) {
+      errors_ = 0;
+      failed_ways_ = 0;
+      copy_time_ += starboard::CurrentMonotonicTime() - start;
+      if (++pictures_ == 1) SB_LOG(INFO) << "First video picture: " << copy->width << "x" << copy->height;
+    }
     return copy;
   }
 
@@ -106,12 +151,21 @@ class HardwareVideoDecoder::Session {
   bool ended() const { return ended_; }
   int pending() const { return pending_; }
   int errors() const { return errors_; }
+  bool works() const { return pictures_ > 0; }
+  // Nothing follows an error on the first picture.
+  bool broken() const { return !works() && errors_ > 0; }
   // Time without input, as in a pause, is not the hardware's fault.
   void Touch() { progress_ = starboard::CurrentMonotonicTime(); }
   int64_t idle() const { return starboard::CurrentMonotonicTime() - progress_; }
 
  private:
+  size_t WayIndex() const { return large_ ? g_large_way : g_small_way; }
+
   ::VideoDecoder decoder_;
+  bool large_ = false;
+  size_t failed_ways_ = 0;
+  int pictures_ = 0;
+  int64_t copy_time_ = 0;
   bool open_ = false, ended_ = false;
   int pending_ = 0, errors_ = 0;
   int64_t progress_ = 0;
@@ -218,7 +272,7 @@ void HardwareVideoDecoder::Deliver(Session* session) {
   }
 }
 
-bool HardwareVideoDecoder::Decode(Session* session, const Input& input, bool last) {
+HardwareVideoDecoder::Outcome HardwareVideoDecoder::Submit(Session* session, const Input& input, bool last) {
   const uint8_t* data = input->data();
   size_t size = input->size();
   std::vector<uint8_t> units;
@@ -233,48 +287,77 @@ bool HardwareVideoDecoder::Decode(Session* session, const Input& input, bool las
       parameters = AvcParameterSets(units);
       if (parameters.empty()) {
         Fail("The H.264 stream starts without its parameters");
-        return false;
+        return kStop;
       }
     }
     const auto& info = input->video_stream_info();
     const Result rc = session->Open(codec_, info.frame_width, info.frame_height, parameters);
-    if (R_FAILED(rc)) {
-      Fail("Cannot open the video decoder: " + Describe(rc));
-      return false;
-    }
+    if (R_FAILED(rc)) return Broken(session, "Cannot open the video decoder: " + Describe(rc));
   }
   session->Touch();
   for (;;) {
-    if (Stopping()) return false;
+    if (Stopping()) return kStop;
     const Result rc = session->Submit(data, size, input->timestamp(), last);
     if (R_SUCCEEDED(rc)) break;
-    if (rc != KERNELRESULT(TimedOut)) {
-      Fail("Cannot decode video: " + Describe(rc));
-      return false;
-    }
+    if (rc != KERNELRESULT(TimedOut)) return Broken(session, "Cannot decode video: " + Describe(rc));
     Deliver(session);
-    if (session->idle() > kStuck || session->errors() > kMaxErrors) {
-      Fail("The video decoder is stuck");
-      return false;
-    }
+    if (session->broken() || session->idle() > kStuck || session->errors() > kMaxErrors)
+      return Broken(session, "The video decoder is stuck");
     svcSleepThread(1'000'000);
   }
   Deliver(session);
-  if (!last) return true;
+  if (session->broken()) return Broken(session, "The video decoder gives no pictures");
+  if (!last) return kDone;
   // The rest of this stream, or of this size.
   while (!session->ended() && session->idle() < kLastFrameTimeout && session->errors() <= kMaxErrors) {
-    if (Stopping()) return false;
+    if (Stopping()) return kStop;
     Deliver(session);
+    if (session->broken()) return Broken(session, "The video decoder gives no pictures");
     if (!session->ended()) svcSleepThread(1'000'000);
   }
   session->Close();
-  return true;
+  return kDone;
+}
+
+HardwareVideoDecoder::Outcome HardwareVideoDecoder::Broken(Session* session, const std::string& message) {
+  if (!session->works()) {
+    session->Close();
+    if (session->NextWay()) {
+      SB_LOG(WARNING) << message << ". Trying another way";
+      return kAgain;
+    }
+    if (session->large()) VideoLargeFailed();
+  }
+  Fail(message);
+  return kStop;
+}
+
+bool HardwareVideoDecoder::Decode(Session* session, const Input& input, bool last) {
+  if (!session->open()) first_.clear();
+  if (!session->works()) first_.push_back(input);
+  Outcome outcome = Submit(session, input, last);
+  if (outcome == kAgain) return Again(session, last);
+  if (session->works()) first_.clear();
+  return outcome == kDone;
+}
+
+// From the first sample, which is a key frame.
+bool HardwareVideoDecoder::Again(Session* session, bool last) {
+  Outcome outcome;
+  do {
+    outcome = kDone;
+    for (size_t i = 0; i < first_.size() && outcome == kDone; ++i)
+      outcome = Submit(session, first_[i], last && i + 1 == first_.size());
+  } while (outcome == kAgain);
+  if (session->works()) first_.clear();
+  return outcome == kDone;
 }
 
 // The hardware must know which sample is the last one, so each waits for the
 // next. A change of size ends one hardware stream and starts another.
 void HardwareVideoDecoder::Run() {
   Session session;
+  first_.clear();
   for (;;) {
     Input input;
     bool last = false, done = false;
@@ -311,6 +394,11 @@ void HardwareVideoDecoder::Run() {
     }
     if (!input) {
       Deliver(&session);
+      if (session.works()) first_.clear();
+      if (session.broken()) {
+        const Outcome outcome = Broken(&session, "The video decoder gives no pictures");
+        if (outcome == kStop || !Again(&session, false)) return;
+      }
       continue;
     }
     SendStatus(nullptr);

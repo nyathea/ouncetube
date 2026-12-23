@@ -27,5 +27,6 @@ typedef struct { struct FakeDecoder* fake; } VideoDecoder;
 Result videoDecoderCreate(VideoDecoder* d, const VideoDecoderConfig* config);
 Result videoDecoderSubmit(VideoDecoder* d, const void* sample, size_t size, s64 timestamp_ns, bool last, u64 timeout_ns);
 Result videoDecoderGetFrame(VideoDecoder* d, VideoFrame* out, u64 timeout_ns);
+Result videoDecoderCopyFrame(VideoDecoder* d, const VideoFrame* frame, u8* out_y, size_t y_pitch, u8* out_uv, size_t uv_pitch);
 void videoDecoderReleaseFrame(VideoDecoder* d, VideoFrame* frame);
 void videoDecoderClose(VideoDecoder* d);

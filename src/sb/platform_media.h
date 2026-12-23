@@ -20,5 +20,7 @@ void PlatformVideoPlaying(bool playing);
 // Whether the decoder takes this codec, 8 bits, at this size and speed. Zero is
 // "not said".
 bool PlatformVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps);
+// Videos above 1080p do not play after all: YouTube should not pick them.
+void VideoLargeFailed();
 // The same for the console's hardware.
 bool HardwareVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps);

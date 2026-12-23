@@ -18,6 +18,7 @@ struct FakeDecoder {
   std::deque<Image> ready;
   bool held = false;
   bool h264 = false;
+  bool blocks = false;  // The pictures are only for videoDecoderCopyFrame.
   int samples = 0;
 };
 
@@ -45,6 +46,7 @@ Result videoDecoderCreate(VideoDecoder* d, const VideoDecoderConfig* config) {
     delete fake;
     return MAKERESULT(345, 2);
   }
+  fake->blocks = config->tiling == ViddecTilingMode_BlockLinear;
   fake->width = config->width;
   fake->height = config->height;
   fake->images = config->image_count;
@@ -93,11 +95,29 @@ Result videoDecoderGetFrame(VideoDecoder* d, VideoFrame* out, u64) {
   *out = {};
   FakeDecoder* fake = d->fake;
   if (fake->ready.empty() || fake->held) return KERNELRESULT(TimedOut);
+  if (!fake->blocks && fake->width > 1920) {  // As the console.
+    fake->ready.clear();
+    return MAKERESULT(111, 2003);
+  }
   const FakeDecoder::Image& image = fake->ready.front();
   const u32 stride = (image.width + 1) & ~1u;
   *out = {image.width, image.height, image.timestamp, image.last, ViddecTilingMode_PitchLinear,
           {image.pixels.data(), image.pixels.data() + stride * image.height}, {stride, stride}, 0};
+  if (fake->blocks) {
+    out->tiling = ViddecTilingMode_BlockLinear;
+    out->planes[0] = out->planes[1] = nullptr;
+    out->pitches[0] = out->pitches[1] = 0;
+  }
   fake->held = true;
+  return 0;
+}
+
+Result videoDecoderCopyFrame(VideoDecoder* d, const VideoFrame* frame, u8* out_y, size_t y_pitch, u8* out_uv, size_t uv_pitch) {
+  const FakeDecoder::Image& image = d->fake->ready.front();
+  const u32 stride = (image.width + 1) & ~1u;
+  for (u32 y = 0; y < frame->height; ++y) memcpy(out_y + y * y_pitch, &image.pixels[y * stride], frame->width);
+  for (u32 y = 0; y < frame->height / 2; ++y)
+    memcpy(out_uv + y * uv_pitch, &image.pixels[(image.height + y) * stride], frame->width);
   return 0;
 }
 

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 
 #include <algorithm>
+#include <atomic>
 
 #include "platform_media.h"
 #include "platform_window.h"
@@ -9,7 +10,10 @@
 #include "starboard/shared/starboard/media/media_support_internal.h"
 #include "starboard/shared/starboard/media/media_util.h"
 #include "starboard/configuration_constants.h"
+#include "starboard/common/log.h"
 #include "starboard/player.h"
+#include "starboard/shared/starboard/media/key_system_supportability_cache.h"
+#include "starboard/shared/starboard/media/mime_supportability_cache.h"
 
 using starboard::shared::starboard::media::MimeType;
 
@@ -20,12 +24,21 @@ bool SbMediaIsAudioSupported(SbMediaAudioCodec codec, const MimeType*, int64_t b
          bitrate <= kSbMediaMaxAudioBitrateInBitsPerSecond;
 }
 
+static std::atomic<bool> g_large_failed;
+void VideoLargeFailed() {
+  g_large_failed = true;
+  starboard::shared::starboard::media::MimeSupportabilityCache::GetInstance()->ClearCachedMimeSupportabilities();
+  starboard::shared::starboard::media::KeySystemSupportabilityCache::GetInstance()->ClearCache();
+  SB_LOG(ERROR) << "No videos above 1080p until the next start";
+}
+
 bool HardwareVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps) {
   if (codec != kSbMediaVideoCodecVp9 && codec != kSbMediaVideoCodecH264) return false;
   if (!width) width = height * 16 / 9;
   if (!height) height = width * 9 / 16;
   if (height > width) return width <= 1080 && height <= 1920;  // Shorts are upright.
   if (codec == kSbMediaVideoCodecH264) return width <= 1920 && height <= 1080;  // YouTube has no larger ones.
+  if (g_large_failed && (width > 1920 || height > 1080)) return false;
   // libounce's VIDEO_DECODER_PIXEL_RATE: 3840x2160 at 30, 2560x1440 at 60.
   return width <= 3840 && height <= 2160 && int64_t{width} * height * fps <= 248832000;
 }

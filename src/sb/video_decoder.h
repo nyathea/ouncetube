@@ -7,6 +7,7 @@
 #include <deque>
 #include <mutex>
 #include <string>
+#include <vector>
 
 #include "decode_target.h"
 #include "starboard/shared/starboard/player/filter/video_decoder_internal.h"
@@ -35,7 +36,11 @@ class HardwareVideoDecoder : public starboard::shared::starboard::player::filter
   void StopThread();
   void Run();
   bool Stopping();
+  enum Outcome { kDone, kStop, kAgain };  // kAgain: from the first sample.
+  Outcome Submit(Session* session, const Input& input, bool last);
+  Outcome Broken(Session* session, const std::string& message);
   bool Decode(Session* session, const Input& input, bool last);  // False: stop the thread.
+  bool Again(Session* session, bool last);                       // The same.
   void Deliver(Session* session);
   void SendStatus(const starboard::scoped_refptr<VideoFrame>& frame);
   void Fail(const std::string& message);
@@ -52,6 +57,8 @@ class HardwareVideoDecoder : public starboard::shared::starboard::player::filter
   std::deque<Input> inputs_;  // With mutex_, as the next two.
   bool ended_ = false;
   bool stop_ = false;
+
+  std::vector<Input> first_;  // The samples until the first picture. Only for the thread.
 
   std::mutex frames_mutex_;
   std::deque<starboard::scoped_refptr<Nv12Frame>> frames_;

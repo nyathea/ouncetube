@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "starboard/shared/starboard/player/job_queue.h"
+#include "platform_media.h"
 #include "video_decoder.h"
 
 #define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); fflush(stdout); _exit(1); } } while (0)
@@ -28,9 +29,12 @@ namespace {
 std::mutex g_mutex;
 std::deque<std::pair<s64, bool>> g_ready;
 std::vector<std::pair<u32, u32>> g_created;
+std::vector<int> g_ways;  // The layout of each: 1 rows, 2 blocks.
+int g_refuse;  // Bits of layouts that give 2111-2003 on the first picture.
+bool g_refused;
 int g_open, g_held, g_submitted, g_last;
 bool g_ended, g_block, g_fail;
-u8 g_pixels[64 * 96];
+u8 g_pixels[3840 * 2];
 }  // namespace
 
 void svcSleepThread(s64 ns) { usleep(ns / 1000); }
@@ -42,6 +46,8 @@ Result videoDecoderCreate(VideoDecoder* d, const VideoDecoderConfig* c) {
   g_ended = false;
   g_ready.clear();
   g_created.push_back({c->width, c->height});
+  g_ways.push_back(c->tiling);
+  g_refused = false;
   return 0;
 }
 Result videoDecoderSubmit(VideoDecoder*, const void*, size_t size, s64 t, bool last, u64) {
@@ -58,12 +64,26 @@ Result videoDecoderSubmit(VideoDecoder*, const void*, size_t size, s64 t, bool l
 Result videoDecoderGetFrame(VideoDecoder*, VideoFrame* f, u64) {
   std::lock_guard<std::mutex> lock(g_mutex);
   *f = {};
+  if (g_refused) return KERNELRESULT(TimedOut);  // The real one is silent afterwards.
+  if (!g_ready.empty() && (g_refuse & g_ways.back())) {
+    g_refused = true;
+    return MAKERESULT(111, 2003);
+  }
   // One frame stays inside until the end, as with real hardware.
   if (g_block || g_ready.empty() || (g_ready.size() < 2 && !g_ended)) return KERNELRESULT(TimedOut);
   *f = {g_created.back().first, g_created.back().second, g_ready.front().first, g_ready.front().second,
-        ViddecTilingMode_PitchLinear, {g_pixels, g_pixels + 64 * 64}, {64, 64}, 0};
+        ViddecTilingMode_PitchLinear, {g_pixels, g_pixels + 3840}, {0, 0}, 0};
+  if (g_ways.back() == ViddecTilingMode_BlockLinear) {
+    f->tiling = ViddecTilingMode_BlockLinear;
+    f->planes[0] = f->planes[1] = nullptr;
+  }
   g_ready.pop_front();
   ++g_held;
+  return 0;
+}
+Result videoDecoderCopyFrame(VideoDecoder*, const VideoFrame* f, u8* y, size_t y_pitch, u8* uv, size_t uv_pitch) {
+  CHECK(f->tiling == ViddecTilingMode_BlockLinear && y_pitch >= f->width && uv_pitch >= f->width);
+  y[(f->height - 1) * y_pitch + f->width - 1] = uv[(f->height / 2 - 1) * uv_pitch + f->width - 1] = 1;
   return 0;
 }
 void videoDecoderReleaseFrame(VideoDecoder*, VideoFrame*) { std::lock_guard<std::mutex> lock(g_mutex); --g_held; }
@@ -71,6 +91,7 @@ void videoDecoderClose(VideoDecoder*) { std::lock_guard<std::mutex> lock(g_mutex
 
 namespace {
 JobQueue* g_queue;
+bool Large() { return HardwareVideoSupported(kSbMediaVideoCodecVp9, 3840, 2160, 30); }
 std::vector<int64_t> g_times;
 bool g_eos, g_error, g_need;
 
@@ -153,15 +174,47 @@ int main() {
     decoder.WriteEndOfStream();
     CHECK(Wait([] { return g_eos; }));
 
+    // Large pictures come in blocks. If the hardware refuses a way at the first
+    // picture, the next one starts from the first sample, and nothing is lost.
+    const auto play = [&](int width, int height) {
+      decoder.Reset();
+      g_eos = false; g_error = false; g_need = true; g_times.clear(); g_ways.clear();
+      for (int i = 0; i < 12 && !g_error; ++i) write(i * 1000, width, height);
+      decoder.WriteEndOfStream();
+      CHECK(Wait([] { return g_eos || g_error; }));
+      if (g_error) return;
+      CHECK(g_times.size() == 12 && !g_open);
+      for (int i = 0; i < 12; ++i) CHECK(g_times[i] == i * 1000);
+    };
+    play(3840, 2160);
+    CHECK(!g_error && g_ways == std::vector<int>({2}));
+    play(1920, 1080);
+    CHECK(!g_error && g_ways == std::vector<int>({1}));
+    g_refuse = 2;
+    play(3840, 2160);
+    CHECK(!g_error && g_ways == std::vector<int>({2, 2, 1}));
+    play(2560, 1440);  // It remembers.
+    CHECK(!g_error && g_ways == std::vector<int>({1}) && Large());
+    g_refuse = 0;
+    play(1920, 1080);
+    CHECK(!g_error && g_ways == std::vector<int>({1}));
+
     // Hardware that stops: an error, not a hang. Then one that refuses.
     decoder.Reset();
     g_need = true; g_block = true;
     write(0, 64, 64); write(1000, 64, 64);
-    CHECK(Wait([] { return g_error; }, 5000));
+    CHECK(Wait([] { return g_error; }, 9000));
     decoder.Reset();
     g_block = false; g_fail = true; g_error = false; g_need = true;
     write(0, 64, 64); write(1000, 64, 64);
     CHECK(Wait([] { return g_error; }));
+    // No way works: a quick error, and no more large videos.
+    g_fail = false; g_refuse = 3; g_error = false;
+    decoder.Reset();
+    g_need = true;
+    CHECK(Large());
+    write(0, 3840, 2160); write(1000, 3840, 2160);
+    CHECK(Wait([] { return g_error; }, 1000) && !Large());
   }
   CHECK(!g_open);
   puts("video_test: ok");
