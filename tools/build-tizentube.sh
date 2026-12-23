@@ -23,6 +23,21 @@ change("ui/disableWhosWatching.js", "\ndisableWhosWatching(configRead('enableWho
        "\ntry { disableWhosWatching(configRead('enableWhoIsWatchingMenu')); } catch (e) { console.info('TizenTube: no startup screens stored yet'); }")
 # The rest calls it by this name.
 change("config.js", "videoPreferredCodec: 'any'", "preferredVideoCodec: 'any'")
+# YouTube draws a row without videos as one that is still loading, so a row the
+# filters emptied has to go. The copy is there as rows go while it runs.
+change("features/adblock.js", "  for (const shelve of shelves) {\n    if (shelve.shelfRenderer) {",
+       "  for (const shelve of shelves.slice()) {\n    if (shelve.shelfRenderer) {")
+change("features/adblock.js", "!item.tileRenderer?.onSelectCommand?.reelWatchEndpoint);\n      }\n",
+       "!item.tileRenderer?.onSelectCommand?.reelWatchEndpoint);\n      }\n"
+       "      if (hadVideos && !shelve.shelfRenderer.content.horizontalListRenderer.items.length) shelves.splice(shelves.indexOf(shelve), 1);\n")
+change("features/adblock.js", "?.horizontalListRenderer?.items) continue;\n      deArrowify(",
+       "?.horizontalListRenderer?.items) continue;\n"
+       "      const hadVideos = shelve.shelfRenderer.content.horizontalListRenderer.items.length > 0;\n      deArrowify(")
+# Some rows have a style without effects, and the error would leave the rest of
+# the rows as they are.
+change("features/adblock.js", "shelve.shelfRenderer.tvhtml5Style = { effects: {} };",
+       "shelve.shelfRenderer.tvhtml5Style = { effects: {} };\n"
+       "      if (!shelve.shelfRenderer.tvhtml5Style.effects) shelve.shelfRenderer.tvhtml5Style.effects = {};")
 PY
 (cd $O/mods && ../node_modules/.bin/rollup --silent -c rollup.config.js) || exit 1
 python3 - "$O" <<'PY'
@@ -31,7 +46,7 @@ o = sys.argv[1]
 version = json.load(open(o + "/package.json"))["version"]
 script = open(o + "/dist/userScript.js", encoding="utf-8").read()
 open(o + "/tizentube.js", "w", encoding="utf-8").write(f"""// TizenTube {version}, https://github.com/reisxd/TizenTube, GPL-3.0-only (see licenses/).
-// Built by tools/build-tizentube.sh, which also changes config.js and disableWhosWatching.js. Delete this file to run without it.
+// Built by tools/build-tizentube.sh, which also changes adblock.js, config.js and disableWhosWatching.js. Delete this file to run without it.
 (function() {{
   if (location.hostname !== 'www.youtube.com' || location.pathname.indexOf('/tv') !== 0) return;
   // It needs a body, and has to come before the page's scripts.
