@@ -58,6 +58,14 @@ of the same build from Cobalt's release page:
 
     aarch64-none-elf-addr2line -Cfie libcobalt.so 0x...
 
+## Closing
+
++ stops Cobalt, then `Leave()` in `src/switch/platform.cc` gives back threads, memory and
+the GPU and returns to hbloader, which opens the homebrew menu. `src/sb/leave.cc` ends
+the threads that Cobalt leaves asleep. If a step hangs for 5 seconds or crashes, the
+HOME Menu comes instead. kaiHEN writes what a program left behind to
+`sdmc:/kaihen/nro-cleanup.txt`.
+
 ## Undocking
 
 `src/loader/screen.js` is inside the program, which writes it to

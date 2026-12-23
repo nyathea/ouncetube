@@ -8,6 +8,7 @@
 #include <mutex>
 
 #include "code_memory.h"
+#include "memory.h"
 #include "starboard/common/log.h"
 #include "starboard/memory.h"
 
@@ -93,6 +94,24 @@ void Release(u64 begin, u64 end) {
   }
 }
 }  // namespace
+
+// Returns all that Cobalt did not, for the next program.
+void MemoryReleaseAll() {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  u64 at = g_arena;
+  const auto release = [](u64 begin, u64 end) {
+    if (begin >= end) return;
+    const Result rc = svcUnmapPhysicalMemory(reinterpret_cast<void*>(begin), end - begin);
+    if (R_FAILED(rc)) SB_LOG(ERROR) << "Memory left: " << 2000 + R_MODULE(rc) << "-" << R_DESCRIPTION(rc);
+  };
+  for (const auto& [begin, end] : g_free) {
+    release(at, begin);
+    at = end;
+  }
+  release(at, g_arena_end);
+  g_free.clear();
+  g_arena = g_arena_end = 0;
+}
 
 void* SbMemoryMap(int64_t size_bytes, int flags, const char*) {
   if (size_bytes <= 0 || flags & kSbMemoryMapProtectExec) return SB_MEMORY_MAP_FAILED;

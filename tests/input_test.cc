@@ -18,7 +18,8 @@ int main() {
   CHECK(s.Update(kInputRight, 700'000, e) == 2 && !e[0].press && e[1].press && e[1].key == kSbKeyGamepadDPadRight);
   CHECK(s.Update(kInputRight, 1'100'000, e) == 0 && s.Update(kInputRight, 1'200'000, e) == 1);
   CHECK(s.Update(0, 1'200'001, e) == 1 && s.Update(0, 9'000'000, e) == 0);
-  CHECK(s.Update(0x3FFF, 0, e) == 14 && s.Update(0, 0, e) == 14);
+  CHECK(s.Update(0x3FFF, 0, e) == 13 && s.Update(0, 0, e) == 13);  // All but Plus, which closes the app.
+  CHECK(s.Update(kInputPlus, 0, e) == 0 && s.Update(0, 0, e) == 0);
   // After a pause (HOME menu) one repeat, not a burst.
   CHECK(s.Update(kInputUp, 0, e) == 1 && s.Update(kInputUp, 60'000'000, e) == 1 && s.Update(kInputUp, 60'000'001, e) == 0);
 

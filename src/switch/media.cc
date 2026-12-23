@@ -30,6 +30,12 @@ bool PlatformAudioOpen() {
   return true;
 }
 
+void PlatformAudioClose() {
+  audoutStopAudioOut();
+  audoutExit();
+  g_next = g_queued = 0;
+}
+
 bool PlatformAudioPlay(const int16_t* samples) {
   if (g_queued == kAudioPeriods) return false;
   AudioOutBuffer& buffer = g_buffers[g_next];

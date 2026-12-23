@@ -1,23 +1,53 @@
 // Linux test bed: runs the same image and Starboard code as the console.
 #include "platform.h"
 
+#include <dirent.h>
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/syscall.h>
 #include <unistd.h>
+
+#include <string>
 
 #include "crash.h"
 #include "image.h"
 #include "keys.h"
+#include "leave.h"
+#include "starboard/common/log.h"
 
 bool PlatformInitialize() {
   signal(SIGPIPE, SIG_IGN);
   StartKeys();
   return true;
 }
-void PlatformFinish() {}
+// What the console's loader would find when we return to it.
+void PlatformFinish() {
+  SB_LOG(INFO) << LeaveEndThreads(1'000'000) << " of Cobalt's threads did not end";
+  int count = 0;
+  if (DIR* tasks = opendir("/proc/self/task")) {
+    while (const dirent* task = readdir(tasks)) {
+      const int id = atoi(task->d_name);
+      if (!id || id == getpid()) continue;
+      char name[64] = "";
+      if (FILE* f = fopen((std::string("/proc/self/task/") + task->d_name + "/comm").c_str(), "r")) {
+        if (!fgets(name, sizeof(name), f)) name[0] = 0;
+        fclose(f);
+      }
+      name[strcspn(name, "\n")] = 0;
+      SB_LOG(INFO) << "Thread left: " << name;
+      ++count;
+    }
+    closedir(tasks);
+  }
+  SB_LOG(INFO) << count << " threads left";
+}
 void PlatformThreadStarted(int) {}
+void PlatformThreadEnd() {
+  for (;;) syscall(SYS_exit, 0);
+}
 void PlatformCreatingContext(bool) {}
 const char* PlatformRoot() {
   const char* root = getenv("COBALT_ROOT");

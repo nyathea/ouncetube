@@ -18,6 +18,9 @@
 #include "find_root.h"
 #include "image.h"
 #include "input.h"
+#include "leave.h"
+#include "memory.h"
+#include "platform_media.h"
 #include "starboard/common/log.h"
 #include "starboard/thread.h"
 
@@ -28,6 +31,7 @@ int CobaltMain(int argc, char** argv);
 
 namespace {
 constexpr u64 kHeapKeep = 3ULL << 30;
+u64 g_whole_heap;  // The size before we returned most of it.
 std::string g_root = ROOT;
 FILE* g_log;
 std::mutex g_log_mutex;
@@ -92,7 +96,7 @@ uint32_t ReadController(PadState* pad) {
 
 extern "C" {
 // hbloader gives nearly all memory to the heap. Return most of it, for
-// svcMapPhysicalMemory. The app is closed from HOME, so it stays small.
+// svcMapPhysicalMemory. Leave() takes it back.
 void __libnx_initheap(void) {
   extern char *fake_heap_start, *fake_heap_end;
   void* address = nullptr;
@@ -111,8 +115,10 @@ void __libnx_initheap(void) {
   u64 top = end;
   while (R_SUCCEEDED(svcQueryMemory(&m, &page, top)) && m.type == MemType_Heap) top = m.addr + m.size;
   const u64 keep = (start - base + kHeapKeep + 0x1FFFFF) & ~0x1FFFFFULL;
-  if (base && start >= base && top == end && base + keep < end && R_SUCCEEDED(svcSetHeapSize(&address, keep)))
+  if (base && start >= base && top == end && base + keep < end && R_SUCCEEDED(svcSetHeapSize(&address, keep))) {
+    g_whole_heap = end - base;
     end = base + keep;
+  }
   fake_heap_start = reinterpret_cast<char*>(start);
   fake_heap_end = reinterpret_cast<char*>(end);
 }
@@ -175,6 +181,7 @@ bool PlatformInitialize() {
   return true;
 }
 void PlatformFinish() {}
+void PlatformThreadEnd() { svcExitThread(); }
 
 namespace {
 // Before JavaScript, layout and decoding of pictures, after sound and video.
@@ -271,6 +278,53 @@ void* PlatformOpenWindow(int* width, int* height) {
   return nwindowGetDefault();
 }
 
+// Back to hbloader, which opens the homebrew menu. It expects its memory and an
+// app without threads; it pauses those that are left. If anything here hangs or
+// crashes, the app closes and the HOME Menu comes instead.
+static Thread g_watchdog;
+static UEvent g_left;
+static bool g_watched;
+static void Watch(void*) {
+  if (R_FAILED(waitSingle(waiterForUEvent(&g_left), 5'000'000'000))) svcExitProcess();
+}
+extern "C" void __real___nx_win_exit(void);
+extern "C" void __wrap___nx_win_exit(void) {  // The last step that could hang.
+  __real___nx_win_exit();
+  if (!g_watched) return;
+  ueventSignal(&g_left);
+  threadWaitForExit(&g_watchdog);
+  threadClose(&g_watchdog);
+}
+
+[[noreturn]] static void Leave(pthread_t cobalt) {
+  ueventCreate(&g_left, false);
+  g_watched = R_SUCCEEDED(threadCreate(&g_watchdog, Watch, nullptr, nullptr, 0x4000, 0x2B, -2)) &&
+              R_SUCCEEDED(threadStart(&g_watchdog));
+  pthread_join(cobalt, nullptr);
+  const int left = LeaveEndThreads(1'000'000);
+  SB_LOG(INFO) << "Back to the homebrew menu, " << left << " threads left";
+  MemoryReleaseAll();
+  PlatformVideoPlaying(false);
+  void* address = nullptr;
+  const Result rc = g_whole_heap ? svcSetHeapSize(&address, g_whole_heap) : 0;
+  if (R_FAILED(rc)) SB_LOG(ERROR) << "The heap stays small: " << 2000 + R_MODULE(rc) << "-" << R_DESCRIPTION(rc);
+  {
+    std::lock_guard<std::mutex> lock(g_log_mutex);
+    SaveLog();
+    if (g_log) fclose(g_log);
+    g_log = nullptr;
+  }
+  if (R_FAILED(rc)) svcExitProcess();  // The menu would use memory that is not there.
+  if (g_display == kText) consoleExit(nullptr);
+  // The process goes on, and with it any open file, which could not be opened
+  // again for writing.
+  fclose(stderr);
+  for (int file = 3; file < 1024; ++file) close(file);
+  socketExit();
+  nifmExit();
+  _exit(0);  // Without the destructors of globals, as Cobalt's are not run either.
+}
+
 int main(int argc, char** argv) {
   g_argc = argc;
   g_argv = argv;
@@ -299,11 +353,10 @@ int main(int argc, char** argv) {
   pthread_t thread;
   if (pthread_create(&thread, &attributes, RunCobalt, nullptr)) {
     PlatformLog("Cannot start Cobalt's thread\n");
-    g_finished = true;
+    SaveLog();
+    svcExitProcess();
   }
 
-  // Cobalt's threads and mappings outlive its main loop, and hbloader's memory
-  // is not whole, so there is no way back to the menu: HOME closes the app.
   padConfigureInput(1, HidNpadStyleSet_NpadStandard);
   PadState pad;
   padInitializeDefault(&pad);
@@ -317,7 +370,7 @@ int main(int argc, char** argv) {
   std::string unshown;
   while (appletMainLoop()) {
     if (g_finished && !told) {
-      PlatformLog("\nFinished. Press HOME and close the app.\n");
+      PlatformLog("\nFinished. Press + to go back.\n");
       told = true;
     }
     std::string text;
@@ -331,12 +384,16 @@ int main(int argc, char** argv) {
       g_display = kGiven;
     }
     if (g_display == kGiven) {
-      if (g_finished) break;  // The user chose to exit. No text could show.
+      if (g_finished) Leave(thread);  // The user chose to exit.
       InputUpdate(ReadController(&pad));
       int width, height;
       if (SbWindowIsValid(CurrentWindow()) && ScreenSize(&width, &height)) WindowResized(width, height);
       svcSleepThread(16'000'000);
       continue;
+    }
+    if (told) {
+      padUpdate(&pad);
+      if (padGetButtonsDown(&pad) & HidNpadButton_Plus) Leave(thread);
     }
     if (shown) {
       fputs(text.c_str(), stdout);

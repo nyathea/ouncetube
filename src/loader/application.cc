@@ -11,6 +11,7 @@
 #include "starboard/common/time.h"
 #include "starboard/input.h"
 #include "starboard/shared/starboard/audio_sink/audio_sink_internal.h"
+#include "starboard/system.h"
 
 namespace {
 std::mutex g_mutex;  // The controller is read on another thread.
@@ -61,6 +62,13 @@ void InputUpdate(uint32_t held) {
   std::lock_guard<std::mutex> lock(g_mutex);
   const SbWindow window = CurrentWindow();
   if (!g_application || !SbWindowIsValid(window)) return;
+  // As in other homebrew. A press that began before the window does not count.
+  static uint32_t before = kInputPlus;
+  if (held & ~before & kInputPlus) {
+    SB_LOG(INFO) << "Closing: + was pressed";
+    SbSystemRequestStop(0);
+  }
+  before = held;
   const int count = state.Update(held, starboard::CurrentMonotonicTime(), events);
   for (int i = 0; i < count; ++i) {
     g_application->SendKey(window, events[i].key, events[i].press);

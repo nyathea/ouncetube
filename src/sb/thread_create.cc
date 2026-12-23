@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "egl_current.h"
+#include "leave.h"
 #include "platform.h"
 #include "starboard/common/log.h"
 #include "starboard/common/string.h"
@@ -21,6 +22,7 @@ void* Run(void* argument) {
   delete static_cast<Start*>(argument);
   if (start.name[0]) SbThreadSetName(start.name);
   PlatformThreadStarted(start.priority);
+  LeaveThread leave;
   void* const result = start.entry(start.context);
   EglReleaseForReal();
   return result;

@@ -38,6 +38,11 @@ bool PlatformAudioOpen() {
   if (g_file) WriteHeader();
   return true;
 }
+void PlatformAudioClose() {
+  if (g_file) WriteHeader(), fclose(g_file);
+  g_file = nullptr;
+  g_ends.clear();
+}
 bool PlatformAudioPlay(const int16_t* samples) {
   if (g_ends.size() >= static_cast<size_t>(kAudioPeriods)) return false;
   g_last = std::max(g_last, Clock::now()) + kPeriod;

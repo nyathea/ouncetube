@@ -20,11 +20,12 @@
 namespace {
 class MixerSink;
 
-// The mixer's thread never ends, so these are never destroyed.
+// Not destroyed at exit, in case the mixer still runs.
 std::mutex& g_mutex = *new std::mutex;  // The list, and every call into a sink's owner.
 std::condition_variable& g_changed = *new std::condition_variable;
 std::vector<MixerSink*>& g_sinks = *new std::vector<MixerSink*>;
-bool g_started, g_failed;
+bool g_started, g_failed, g_stop;
+pthread_t g_thread;
 
 class MixerSink : public SbAudioSinkPrivate {
  public:
@@ -96,7 +97,11 @@ void* RunMixer(void*) {
   for (;;) {
     if (next == played) {
       std::unique_lock<std::mutex> lock(g_mutex);
-      g_changed.wait(lock, [] { return !g_sinks.empty(); });
+      g_changed.wait(lock, [] { return g_stop || !g_sinks.empty(); });
+    }
+    {
+      std::lock_guard<std::mutex> lock(g_mutex);
+      if (g_stop) return nullptr;
     }
     while (next - played < kAudioPeriods) {
       std::fill(mix.begin(), mix.end(), 0.0f);
@@ -133,10 +138,8 @@ class MixerType : public SbAudioSinkPrivate::Type {
     {
       std::lock_guard<std::mutex> lock(g_mutex);
       if (!g_started && !g_failed) {
-        pthread_t thread;
-        g_started = PlatformAudioOpen() && !PlayerThreadCreate(&thread, nullptr, RunMixer, nullptr);
+        g_started = PlatformAudioOpen() && !PlayerThreadCreate(&g_thread, nullptr, RunMixer, nullptr);
         g_failed = !g_started;
-        if (g_started) pthread_detach(thread);
         SB_LOG(INFO) << "Audio output: " << (g_started ? "ok" : "FAILED");
       }
       if (g_failed) return kSbAudioSinkInvalid;  // The silent stub takes over.
@@ -156,7 +159,18 @@ void SbAudioSinkPrivate::PlatformInitialize() {
   SetPrimaryType(&type);
   EnableFallbackToStub();
 }
-void SbAudioSinkPrivate::PlatformTearDown() { SetPrimaryType(nullptr); }
+void SbAudioSinkPrivate::PlatformTearDown() {
+  SetPrimaryType(nullptr);
+  {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_started) return;
+    g_stop = true;
+    g_changed.notify_one();
+  }
+  pthread_join(g_thread, nullptr);
+  PlatformAudioClose();
+  g_started = g_stop = false;
+}
 
 int SbAudioSinkGetMaxChannels() { return 2; }
 int SbAudioSinkGetNearestSupportedSampleFrequency(int) { return kAudioRate; }

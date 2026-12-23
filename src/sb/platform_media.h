@@ -9,6 +9,7 @@ constexpr int kAudioPeriod = 1024;   // Frames, 21 ms.
 constexpr int kAudioPeriods = 3;     // That the device holds at most.
 
 bool PlatformAudioOpen();
+void PlatformAudioClose();
 // Queues one period. The caller keeps to kAudioPeriods.
 bool PlatformAudioPlay(const int16_t* samples);
 // Waits until the device finished a period, at most 100 ms. Returns how many.

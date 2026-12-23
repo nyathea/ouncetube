@@ -19,6 +19,8 @@ Unpack the zip from [Releases](https://github.com/nyathea/ouncetube/releases) on
 root of the SD card, then start OunceTube from the homebrew menu. To update, do the
 same again. The sign-in stays.
 
+Press + to close it and go back to the homebrew menu.
+
 ## Building
 
 With [Docker](https://docs.docker.com/get-docker/) and git, on Linux, macOS or WSL:

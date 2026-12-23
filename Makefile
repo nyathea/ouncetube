@@ -60,7 +60,7 @@ SWITCH_REPLACES := file_atomic_replace.cc memory_map.cc memory_protect.cc memory
 	system_get_number_of_processors.cc time_get_monotonic_thread_now.cc time_zone_get_current.cc
 POSIX := $(filter-out $(addprefix %/,$(SWITCH_REPLACES)),$(POSIX))
 FLAGS := $(ARCH) -D__SWITCH__ -D__SWITCH2__ -D_GNU_SOURCE -DSSIZE_MAX=__PTRDIFF_MAX__ -DSOL_TCP=IPPROTO_TCP -I$(DEVKITPRO)/portlibs/switch2/include -I$(LIBNX)/include -Isrc/switch/include -ffunction-sections
-LIBS := -specs=$(DEVKITPRO)/libounce/switch.specs $(ARCH) -L$(DEVKITPRO)/portlibs/switch2/lib -L$(LIBNX)/lib -lEGL -lkaihen -lnx -Wl,--gc-sections -Wl,--wrap=pthread_create
+LIBS := -specs=$(DEVKITPRO)/libounce/switch.specs $(ARCH) -L$(DEVKITPRO)/portlibs/switch2/lib -L$(LIBNX)/lib -lEGL -lkaihen -lnx -Wl,--gc-sections -Wl,--wrap=pthread_create -Wl,--wrap=__nx_win_exit
 GOAL := $B/ouncetube.nro
 $B/$S/shared/posix/socket_send_to.o: CXXFLAGS += -include src/switch/send_to.h -Dsendto=SendTo
 endif
@@ -88,6 +88,7 @@ $B/jit: FORCE
 $B/src/loader/page_script.o: src/loader/screen.js
 $(patsubst %.cc,$B/%.o,$(PLAYER)): CXXFLAGS += -include src/sb/player_thread.h -DPLAYER_THREADS
 $B/$S/shared/gles/system_gles3.o: CXXFLAGS += -DSbGetGlesInterface=SystemGlesInterface
+$B/$S/shared/pthread/condition_variable_wait.o: CXXFLAGS += -DSbConditionVariableWait=RawConditionVariableWait
 $B/$S/shared/pthread/condition_variable_wait_timed.o: CXXFLAGS += -DSbConditionVariableWaitTimed=RawConditionVariableWaitTimed
 
 OBJECTS := $(patsubst %.cc,$B/%.o,$(REAL)) $B/imports.o $(patsubst %.c,$B/%.o,$(OPUS) $(VPX))
@@ -166,12 +167,13 @@ zip:
 	python3 -I tools/make_zip.py dist/ouncetube dist/ouncetube-$(VERSION).zip
 $B/root_test: tests/root_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/root_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
+$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 # With a decoder of its own.
 $B/video_test: tests/video_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o %/linux/video_decoder.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-test: $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
+test: $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
+	$B/leave_test
 	$B/jit_test
 	$B/egl_test
 	$B/clock_test

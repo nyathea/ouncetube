@@ -17,7 +17,7 @@ const struct { uint32_t button; int key; } kKeys[] = {
     {kInputY, kSbKeyGamepad3}, {kInputX, kSbKeyGamepad4},
     {kInputL, kSbKeyGamepadLeftBumper}, {kInputR, kSbKeyGamepadRightBumper},
     {kInputZL, kSbKeyGamepadLeftTrigger}, {kInputZR, kSbKeyGamepadRightTrigger},
-    {kInputMinus, kSbKeyGamepad5}, {kInputPlus, kSbKeyGamepad6},
+    {kInputMinus, kSbKeyGamepad5},  // Plus closes the app: InputUpdate().
     // For TizenTube, the green and blue keys of a remote: its settings, and speed.
     {kInputStickL, kSbKeyGreen}, {kInputStickR, kSbKeyBlue},
 };

@@ -1,10 +1,13 @@
 #pragma once
 bool PlatformInitialize();
+// After Cobalt has stopped.
 void PlatformFinish();
 // The directory with libcobalt.img and content/, without a trailing slash.
 const char* PlatformRoot();
 void PlatformLog(const char* text);
 void PlatformThreadStarted(int starboard_priority);
+// Ends this thread at once: no destructors, and nothing is unlocked.
+[[noreturn]] void PlatformThreadEnd();
 // Around eglCreateContext: the threads that it starts work for this one.
 void PlatformCreatingContext(bool creating);
 

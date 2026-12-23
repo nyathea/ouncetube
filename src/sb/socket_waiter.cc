@@ -18,6 +18,7 @@
 #include <mutex>
 #include <vector>
 
+#include "leave.h"
 #include "starboard/common/log.h"
 #include "starboard/common/time.h"
 #include "starboard/shared/posix/socket_internal.h"
@@ -64,6 +65,7 @@ bool SbSocketWaiterPrivate::TakeWakeUp() {
 }
 
 SbSocketWaiterResult SbSocketWaiterPrivate::Wait(int64_t duration_us) {
+  LeaveWait leave([](void* waiter) { SbSocketWaiterWakeUp(static_cast<SbSocketWaiter>(waiter)); }, this);
   const int64_t start = starboard::CurrentMonotonicTime();
   const bool forever = duration_us == kSbInt64Max;
   std::vector<pollfd> fds;
