@@ -83,6 +83,15 @@ and settings over; nothing else there is used.
 | `third_party/libvpx` | The same; for the test bed only, where it stands in for the hardware |
 | `third_party/cobalt25` | Unchanged Starboard sources from `25.lts.stable` (BSD) |
 
+## License
+
+Copyright (C) 2026 nyathea. OunceTube is free software under the GNU General Public
+License, version 3 only (`LICENSE`), without any warranty.
+
+What is in `third_party` keeps its own licenses, which are there with it: Cobalt's
+Starboard, Opus and libvpx (BSD), and the fonts (`LICENSES.txt`). FFmpeg is LGPL 2.1 or
+later and TizenTube GPL-3.0-only; both come from their own folders.
+
 ## Credits
 
 - nyathea: OunceTube

@@ -137,6 +137,7 @@ dist: $(GOAL) build/tizentube/tizentube.js
 	cp $(GOAL) dist/ouncetube/
 	cp build/tizentube/tizentube.js dist/ouncetube/content/web/debug_backend/
 	cp build/tizentube/LICENSE dist/ouncetube/TIZENTUBE-LICENSE
+	cp LICENSE dist/ouncetube/
 $B/root_test: tests/root_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/root_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 $B/egl_test $B/input_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
