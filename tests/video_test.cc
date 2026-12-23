@@ -9,9 +9,11 @@
 #include <atomic>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <vector>
 
+#include "starboard/shared/starboard/player/filter/video_renderer_internal_impl.h"
 #include "starboard/shared/starboard/player/job_queue.h"
 #include "platform_media.h"
 #include "video_decoder.h"
@@ -118,7 +120,64 @@ bool Wait(const std::function<bool()>& done, int ms = 2000) {
   }
   return false;
 }
-void Runner(SbDecodeTargetGraphicsContextProvider*, SbDecodeTargetGlesContextRunnerTarget, void*) {}
+// There is no GL here. The context starts with the picture that would be drawn.
+std::vector<int64_t> g_drawn;
+void Runner(SbDecodeTargetGraphicsContextProvider*, SbDecodeTargetGlesContextRunnerTarget, void* context) {
+  const int64_t time = (*static_cast<const Nv12Frame**>(context))->timestamp();
+  if (g_drawn.empty() || g_drawn.back() != time) g_drawn.push_back(time);
+}
+
+struct Clock : starboard::shared::starboard::player::filter::MediaTimeProvider {
+  void Play() override {}
+  void Pause() override {}
+  void SetPlaybackRate(double) override {}
+  void Seek(int64_t to) override { time = to; }
+  int64_t GetCurrentMediaTime(bool* playing, bool* eos, bool* underflow, double* rate) override {
+    *playing = true;
+    *eos = *underflow = false;
+    *rate = 1;
+    return time;
+  }
+  int64_t time = 0;
+};
+
+// A video that resumes in the middle: the hardware starts at the key frame, but
+// the pictures before the position must not be seen, or they race by.
+void Resume(SbDecodeTargetGraphicsContextProvider* provider) {
+  using namespace starboard::shared::starboard::player::filter;
+  constexpr int64_t kFrame = 33'333;
+  constexpr int kFrames = 60;
+  Clock clock;
+  std::unique_ptr<HardwareVideoDecoder> decoder(new HardwareVideoDecoder(kSbMediaVideoCodecVp9, provider));
+  auto algorithm = decoder->CreateAlgorithm();
+  VideoRendererImpl renderer(std::move(decoder), &clock, std::move(algorithm), nullptr);
+  bool prerolled = false, ended = false;
+  renderer.Initialize([](SbPlayerError, const std::string&) { CHECK(false); }, [&] { prerolled = true; },
+                      [&] { ended = true; });
+  for (const int from : {40, 20, 0}) {
+    const int64_t start = from * kFrame;
+    prerolled = ended = false;
+    renderer.Seek(start);
+    clock.Seek(start);
+    g_drawn.clear();
+    int written = 0;
+    // The screen draws all the time, as Cobalt does while a video loads.
+    CHECK(Wait([&] {
+      if (written < kFrames && renderer.CanAcceptMoreData()) {
+        renderer.WriteSamples(InputBuffers{Sample(written++ * kFrame, 64, 64)});
+      } else if (written == kFrames && !renderer.IsEndOfStreamWritten()) {
+        renderer.WriteEndOfStream();
+      }
+      if (prerolled) clock.time += 16'667 / 4;
+      renderer.GetCurrentDecodeTarget();
+      return ended;
+    }, 5000));
+    printf("from %d: drawn %zu, first %lld\n", from, g_drawn.size(), (long long)(g_drawn[0] / kFrame));
+    // All from there on, each once and in order.
+    CHECK(g_drawn.size() == static_cast<size_t>(kFrames - from));
+    for (size_t i = 0; i < g_drawn.size(); ++i) CHECK(g_drawn[i] == start + static_cast<int64_t>(i) * kFrame);
+  }
+}
 }  // namespace
 
 int main() {
@@ -216,6 +275,9 @@ int main() {
     write(0, 3840, 2160); write(1000, 3840, 2160);
     CHECK(Wait([] { return g_error; }, 1000) && !Large());
   }
+  CHECK(!g_open);
+  g_refuse = 0;
+  Resume(&provider);
   CHECK(!g_open);
   puts("video_test: ok");
   fflush(stdout);

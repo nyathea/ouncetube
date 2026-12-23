@@ -18,6 +18,7 @@
 #include "starboard/common/log.h"
 #include "starboard/common/string.h"
 #include "starboard/common/time.h"
+#include "starboard/shared/starboard/player/filter/video_render_algorithm_impl.h"
 
 namespace {
 constexpr size_t kMaxInputs = 8;
@@ -210,9 +211,9 @@ void HardwareVideoDecoder::Reset() {
   inputs_.clear();
   ended_ = false;
   // The last picture stays in target_ until the next one.
-  std::lock_guard<std::mutex> lock(frames_mutex_);
-  frames_.clear();
-  shown_ = nullptr;
+  std::lock_guard<std::mutex> lock(picked_mutex_);
+  picked_ = nullptr;
+  shown_ = -1;
 }
 
 void HardwareVideoDecoder::StartThread() {
@@ -263,13 +264,7 @@ void HardwareVideoDecoder::SendStatus(const starboard::scoped_refptr<VideoFrame>
 }
 
 void HardwareVideoDecoder::Deliver(Session* session) {
-  while (const auto frame = session->Get(0)) {
-    {
-      std::lock_guard<std::mutex> lock(frames_mutex_);
-      frames_.push_back(frame);
-    }
-    SendStatus(frame);
-  }
+  while (const auto frame = session->Get(0)) SendStatus(frame);
 }
 
 HardwareVideoDecoder::Outcome HardwareVideoDecoder::Submit(Session* session, const Input& input, bool last) {
@@ -407,15 +402,39 @@ void HardwareVideoDecoder::Run() {
 }
 
 SbDecodeTarget HardwareVideoDecoder::GetCurrentDecodeTarget() {
-  std::lock_guard<std::mutex> lock(frames_mutex_);
-  // The renderer drops its references to frames that it is done with.
-  while (frames_.size() > 1 && frames_.front()->HasOneRef()) {
-    frames_.pop_front();
-    shown_ = nullptr;
-  }
-  if (!frames_.empty() && frames_.front().get() != shown_) {
-    shown_ = frames_.front().get();
-    target_ = DecodeTargetUpdate(provider_, *shown_, target_);
+  std::lock_guard<std::mutex> lock(picked_mutex_);
+  if (picked_) {
+    shown_ = picked_->timestamp();
+    target_ = DecodeTargetUpdate(provider_, static_cast<const Nv12Frame&>(*picked_), target_);
+    picked_ = nullptr;
   }
   return SbDecodeTargetIsValid(target_) ? DecodeTargetCopy(target_) : kSbDecodeTargetInvalid;
+}
+
+// Cobalt's choice, told to the decoder. The decoder cannot choose: after a seek
+// it starts at a key frame, and only the renderer knows which pictures come
+// before the position and must not be seen.
+class HardwareVideoDecoder::Algorithm : public starboard::shared::starboard::player::filter::VideoRenderAlgorithm {
+ public:
+  explicit Algorithm(HardwareVideoDecoder* decoder) : decoder_(decoder) {}
+  // There is no sink, so nobody else wants to draw.
+  void Render(MediaTimeProvider* time, std::list<starboard::scoped_refptr<VideoFrame>>* frames,
+              VideoRendererSink::DrawFrameCB) override {
+    cobalt_.Render(time, frames, [this](const starboard::scoped_refptr<VideoFrame>& frame, int64_t) {
+      std::lock_guard<std::mutex> lock(decoder_->picked_mutex_);
+      if (frame->timestamp() != decoder_->shown_) decoder_->picked_ = frame;
+      return VideoRendererSink::kNotReleased;
+    });
+  }
+  void Seek(int64_t to) override { cobalt_.Seek(to); }
+  int GetDroppedFrames() override { return cobalt_.GetDroppedFrames(); }
+
+ private:
+  HardwareVideoDecoder* const decoder_;
+  starboard::shared::starboard::player::filter::VideoRenderAlgorithmImpl cobalt_{[] { return 60.0; }};
+};
+
+std::unique_ptr<starboard::shared::starboard::player::filter::VideoRenderAlgorithm>
+HardwareVideoDecoder::CreateAlgorithm() {
+  return std::unique_ptr<starboard::shared::starboard::player::filter::VideoRenderAlgorithm>(new Algorithm(this));
 }

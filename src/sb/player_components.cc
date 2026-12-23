@@ -7,7 +7,6 @@
 #include "starboard/shared/opus/opus_audio_decoder.h"
 #include "starboard/shared/starboard/player/filter/adaptive_audio_decoder_internal.h"
 #include "starboard/shared/starboard/player/filter/audio_renderer_sink_impl.h"
-#include "starboard/shared/starboard/player/filter/video_render_algorithm_impl.h"
 #include "video_decoder.h"
 
 namespace starboard::shared::starboard::player::filter {
@@ -39,9 +38,10 @@ class HardwareFactory : public PlayerComponents::Factory {
       audio_sink->reset(new AudioRendererSinkImpl);
     }
     if (parameters.video_codec() != kSbMediaVideoCodecNone) {
-      video_decoder->reset(
-          new HardwareVideoDecoder(parameters.video_codec(), parameters.decode_target_graphics_context_provider()));
-      algorithm->reset(new VideoRenderAlgorithmImpl([] { return 60.0; }));
+      auto* decoder =
+          new HardwareVideoDecoder(parameters.video_codec(), parameters.decode_target_graphics_context_provider());
+      video_decoder->reset(decoder);
+      *algorithm = decoder->CreateAlgorithm();
       *video_sink = nullptr;  // Cobalt draws the pictures itself.
     }
     return true;

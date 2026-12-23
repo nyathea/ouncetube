@@ -5,12 +5,14 @@
 
 #include <condition_variable>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
 
 #include "decode_target.h"
 #include "starboard/shared/starboard/player/filter/video_decoder_internal.h"
+#include "starboard/shared/starboard/player/filter/video_render_algorithm.h"
 #include "starboard/shared/starboard/player/job_queue.h"
 
 class HardwareVideoDecoder : public starboard::shared::starboard::player::filter::VideoDecoder,
@@ -28,8 +30,13 @@ class HardwareVideoDecoder : public starboard::shared::starboard::player::filter
   void Reset() override;
   SbDecodeTarget GetCurrentDecodeTarget() override;
 
+  // Picks the picture for GetCurrentDecodeTarget(). For the renderer that owns
+  // this decoder.
+  std::unique_ptr<starboard::shared::starboard::player::filter::VideoRenderAlgorithm> CreateAlgorithm();
+
  private:
   class Session;
+  class Algorithm;
   typedef starboard::scoped_refptr<InputBuffer> Input;
 
   void StartThread();
@@ -60,8 +67,8 @@ class HardwareVideoDecoder : public starboard::shared::starboard::player::filter
 
   std::vector<Input> first_;  // The samples until the first picture. Only for the thread.
 
-  std::mutex frames_mutex_;
-  std::deque<starboard::scoped_refptr<Nv12Frame>> frames_;
-  const Nv12Frame* shown_ = nullptr;  // The one of frames_ that target_ holds. Not a reference: those are counted.
+  std::mutex picked_mutex_;
+  starboard::scoped_refptr<VideoFrame> picked_;  // Until target_ holds it.
+  int64_t shown_ = -1;                           // The time of the one that target_ holds.
   SbDecodeTarget target_ = kSbDecodeTargetInvalid;
 };
