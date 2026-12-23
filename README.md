@@ -2,7 +2,7 @@
 
 # OunceTube
 
-A YouTube TV client for a Switch 2 with kaiHEN. It runs YouTube's official Cobalt
+A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's official Cobalt
 25 LTS (`libcobalt.so`, Evergreen arm64) as homebrew, with a loader and a Starboard
 15 port. Not made or endorsed by YouTube, Google or Nintendo.
 
