@@ -50,6 +50,11 @@ of the same build from Cobalt's release page:
 
     aarch64-none-elf-addr2line -Cfie libcobalt.so 0x...
 
+## Undocking
+
+`src/loader/screen.js` runs in the page from `content/web/debug_backend/screen.js`. When the
+screen gets smaller it changes a playing video above 1080p to 1080p, and back when docked.
+
 ## TizenTube
 
 It runs in the page from `content/web/debug_backend/tizentube.js`; without that file

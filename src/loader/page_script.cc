@@ -17,7 +17,7 @@
 #include "starboard/common/log.h"
 
 namespace {
-#define SCRIPT "tizentube.js"
+constexpr const char* kScripts[] = {"screen.js", "tizentube.js"};
 
 // From the symbols of Cobalt 5.60.2, arm64, sbversion 15, qa.
 constexpr uint8_t kBuildId[] = {0x3c, 0xd6, 0xae, 0x3e, 0xd0, 0x81, 0xdd, 0xa5};
@@ -55,6 +55,11 @@ void (*g_thaw)(void* agent, void* state);
 bool (*g_run_script_file)(void* runner, const String& name);
 bool (*g_can_load)(const void* policy, int type, const String& url, bool redirected);
 
+bool Exists(const char* script) {
+  struct stat info;
+  return !stat((std::string(PlatformRoot()) + "/content/web/debug_backend/" + script).c_str(), &info);
+}
+
 void Thaw(void* agent, void* state) {
   g_thaw(agent, state);
   const uint8_t* const bytes = static_cast<uint8_t*>(agent);
@@ -64,7 +69,8 @@ void Thaw(void* agent, void* state) {
   void* runner;
   memcpy(&dispatcher, bytes + kAgentDispatcher, sizeof(dispatcher));
   memcpy(&runner, dispatcher + kDispatcherRunner, sizeof(runner));
-  if (!g_run_script_file(runner, String(SCRIPT))) SB_LOG(ERROR) << "Page script: " SCRIPT " failed";
+  for (const char* script : kScripts)
+    if (Exists(script) && !g_run_script_file(runner, String(script))) SB_LOG(ERROR) << "Page script: " << script << " failed";
 }
 
 // A GURL starts with its text.
@@ -90,8 +96,9 @@ void Replace(const CobaltImage& image, size_t entry, Function function) {
 }  // namespace
 
 bool PageScriptExists() {
-  struct stat info;
-  return !stat((std::string(PlatformRoot()) + "/content/web/debug_backend/" SCRIPT).c_str(), &info);
+  for (const char* script : kScripts)
+    if (Exists(script)) return true;
+  return false;
 }
 
 void PageScriptInstall(const CobaltImage& image) {
@@ -104,5 +111,6 @@ void PageScriptInstall(const CobaltImage& image) {
   g_run_script_file = reinterpret_cast<decltype(g_run_script_file)>(image.base + kRunScriptFile);
   Replace(image, kThawEntry, &Thaw);
   Replace(image, kCanLoadEntry, &CanLoad);
-  SB_LOG(INFO) << "Page script: " SCRIPT;
+  for (const char* script : kScripts)
+    if (Exists(script)) SB_LOG(INFO) << "Page script: " << script;
 }

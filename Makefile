@@ -138,7 +138,7 @@ dist: $(GOAL) build/tizentube/tizentube.js
 	cp $$(PYTHONDONTWRITEBYTECODE=1 python3 $S/content/fonts/scripts/filter_fonts.py -i $S/content/fonts/config/common/fonts.xml \
 		-o dist/ouncetube/content/fonts/fonts.xml -f $S/content/fonts/font_files $(FONTS)) dist/ouncetube/content/fonts/
 	cp $(GOAL) dist/ouncetube/
-	cp build/tizentube/tizentube.js dist/ouncetube/content/web/debug_backend/
+	cp src/loader/screen.js build/tizentube/tizentube.js dist/ouncetube/content/web/debug_backend/
 	mkdir -p dist/ouncetube/licenses
 	cp LICENSE dist/ouncetube/licenses/OunceTube.txt
 	cp build/tizentube/LICENSE dist/ouncetube/licenses/TizenTube.txt

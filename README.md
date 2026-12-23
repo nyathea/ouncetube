@@ -7,6 +7,7 @@ A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's officia
 15 port. Not made or endorsed by Google or Nintendo.
 
 - 4K when docked, if the TV and the console's TV settings have it, and 1080p handheld;
+  a playing video changes with it;
 - VP9 up to 4K30 or 1440p60, and H.264 up to 1080p60, SDR, on the video hardware; Opus and
   AAC sound;
   live streams.

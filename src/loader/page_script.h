@@ -1,5 +1,5 @@
-// Runs content/web/debug_backend/tizentube.js in each page before the page's
-// own scripts, if that file exists.
+// Runs screen.js and tizentube.js from content/web/debug_backend in each page
+// before the page's own scripts, if they exist.
 #pragma once
 #include "image.h"
 
