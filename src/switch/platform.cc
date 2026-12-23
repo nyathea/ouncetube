@@ -317,6 +317,7 @@ extern "C" void __wrap___nx_win_exit(void) {  // The last step that could hang.
   SB_LOG(INFO) << "Back to the homebrew menu, " << left << " threads left";
   MemoryReleaseAll();
   PlatformVideoPlaying(false);
+  PlatformMicrophoneClose();
   void* address = nullptr;
   const Result rc = g_whole_heap ? svcSetHeapSize(&address, g_whole_heap) : 0;
   if (R_FAILED(rc)) SB_LOG(ERROR) << "The heap stays small: " << 2000 + R_MODULE(rc) << "-" << R_DESCRIPTION(rc);

@@ -11,6 +11,8 @@ A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's officia
 - VP9 up to 4K30 or 1440p60, and H.264 up to 1080p60, SDR, on the video hardware; Opus and
   AAC sound;
   live streams.
+- Voice search with the console's microphone: the button next to the search bar. YouTube asks
+  first, as it gets the recording.
 - TizenTube: ad blocking, SponsorBlock, playback speed and more.
 
 ## Installing

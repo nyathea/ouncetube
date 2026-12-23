@@ -2,6 +2,6 @@
 # Builds and runs all tests in the test bed, at the same time. Output of each: build/tests/.
 cd "$(dirname "$0")/.." && mkdir -p build/tests
 docker run --rm --network none -e LD_LIBRARY_PATH=/w/build/mesa/lib -v "$PWD:/w" -w /w ouncevk:latest sh -c '
-T="leave jit egl clock aac sound video input storage root memory waiter redact size"; B=build/linux
+T="microphone leave jit egl clock aac sound video input storage root memory waiter redact size"; B=build/linux
 make -j5 PLATFORM=linux $(for t in $T; do echo $B/${t}_test; done) > build/tests/build.txt 2>&1 || { grep -E "error|undefined" build/tests/build.txt; exit 1; }
 for t in $T; do (timeout 100 $B/${t}_test > build/tests/$t.txt 2>&1; echo "$t: exit $?") & done; wait'

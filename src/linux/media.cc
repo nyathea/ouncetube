@@ -61,6 +61,32 @@ int PlatformAudioWait() {
   for (const auto now = Clock::now(); !g_ends.empty() && g_ends.front() <= now; ++count) g_ends.pop_front();
   return count;
 }
+
+// The microphone hears the file $COBALT_MICROPHONE, 48 kHz, one channel, 16
+// bits without a header, from when it opens. Then it is quiet.
+static FILE* g_heard;
+static Clock::time_point g_heard_since;
+static int64_t g_heard_frames;
+bool PlatformMicrophoneAvailable() { return getenv("COBALT_MICROPHONE"); }
+bool PlatformMicrophoneOpen() {
+  g_heard = fopen(getenv("COBALT_MICROPHONE"), "rb");
+  g_heard_since = Clock::now();
+  g_heard_frames = 0;
+  return g_heard;
+}
+void PlatformMicrophoneClose() {
+  fclose(g_heard);
+  g_heard = nullptr;
+}
+int PlatformMicrophoneRead(int16_t* samples, int most) {
+  const int64_t due = std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - g_heard_since).count() * kAudioRate / 1'000'000;
+  const int count = static_cast<int>(std::min<int64_t>(most, due - g_heard_frames));
+  const size_t read = fread(samples, 2, count, g_heard);
+  memset(samples + read, 0, (count - read) * 2);
+  g_heard_frames += count;
+  return count;
+}
+
 void PlatformThreadUrgent() {}
 void PlatformVideoPlaying(bool playing) { SB_LOG(INFO) << "Video playing: " << playing; }
 bool PlatformVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps) {

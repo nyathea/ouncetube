@@ -19,6 +19,7 @@ SHARED := $(addprefix $S/shared/starboard/,application.cc command_line.cc event_
 	system_request_conceal.cc system_request_focus.cc system_request_freeze.cc system_request_reveal.cc \
 	system_request_stop.cc system_supports_resume.cc window_set_default_options.cc directory_can_open.cc \
 	file_atomic_replace_write_file.cc) \
+	$(wildcard $S/shared/starboard/microphone/*.cc) \
 	$(filter-out %_open_record.cc %_write_record.cc,$(wildcard $S/shared/starboard/file_storage/*.cc))
 ISO := $(wildcard $S/shared/iso/*.cc)
 POSIX := $(filter-out %/storage_write_record.cc %/log.cc %/log_flush.cc %/log_format.cc %/log_is_tty.cc %/log_raw.cc %_multi_msg.cc \
@@ -167,12 +168,13 @@ zip:
 	python3 -I tools/make_zip.py dist/ouncetube dist/ouncetube-$(VERSION).zip
 $B/root_test: tests/root_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/root_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
+$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test $B/microphone_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 # With a decoder of its own.
 $B/video_test: tests/video_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o %/linux/video_decoder.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-test: $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
+test: $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
+	$B/microphone_test
 	$B/leave_test
 	$B/jit_test
 	$B/egl_test

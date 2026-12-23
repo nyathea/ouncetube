@@ -7,11 +7,13 @@
 
 #include "code_memory.h"
 #include "platform.h"
+#include "platform_service.h"
 #include "redact.h"
 #include "starboard/common/configuration_defaults.h"
 #include "starboard/common/log.h"
 #include "starboard/common/string.h"
 #include "starboard/extension/configuration.h"
+#include "starboard/extension/platform_service.h"
 #include "starboard/log.h"
 #include "starboard/shared/starboard/get_home_directory.h"
 #include "starboard/system.h"
@@ -52,7 +54,9 @@ bool GetHomeDirectory(char* out, int size) {
 }  // namespace starboard::shared::starboard
 
 const void* SbSystemGetExtension(const char* name) {
-  return strcmp(name, kCobaltExtensionConfigurationName) ? nullptr : &kConfiguration;
+  if (!strcmp(name, kCobaltExtensionConfigurationName)) return &kConfiguration;
+  if (!strcmp(name, kCobaltExtensionPlatformServiceName)) return PlatformServiceExtension();
+  return nullptr;
 }
 
 bool SbSystemGetPath(SbSystemPathId id, char* out, int size) {

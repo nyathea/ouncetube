@@ -78,6 +78,14 @@ docked again, both come back.
 Cobalt gets a tap as a press and release of a pointer, which YouTube's page understands.
 It does not know swipes, so they do nothing. In the test bed, `KEYS="9:900x500"` taps.
 
+## Voice search
+
+YouTube's page shows its microphone button when Cobalt has a microphone
+(`src/sb/microphone.cc`) and a "SoftMic" service (`src/sb/platform_service.cc`). It gets
+the sound itself, 16 kHz, while it listens. `src/switch/microphone.cc` reads it through
+`audin`, where the built-in one of a Switch 2 is "BuiltInHeadset"; the log lists the console's microphones and how loud each recording was. In the
+test bed, `MIC=file` is what the microphone hears.
+
 ## TizenTube
 
 It runs in the page from `content/web/debug_backend/tizentube.js`; without that file

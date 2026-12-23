@@ -14,6 +14,12 @@ void PlatformAudioClose();
 bool PlatformAudioPlay(const int16_t* samples);
 // Waits until the device finished a period, at most 100 ms. Returns how many.
 int PlatformAudioWait();
+// The microphone: kAudioRate, one channel, 16 bits.
+bool PlatformMicrophoneAvailable();
+bool PlatformMicrophoneOpen();
+void PlatformMicrophoneClose();
+// What there is by now, or a negative number if it does not work any more.
+int PlatformMicrophoneRead(int16_t* samples, int most);
 // For threads with little work that must not wait for JavaScript.
 void PlatformThreadUrgent();
 // Keeps the console awake during a video.
