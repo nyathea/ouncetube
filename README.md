@@ -11,16 +11,6 @@ A YouTube TV client for a Switch 2 with kaiHEN. It runs YouTube's official Cobal
 - Sign-in, which stays; controllers.
 - TizenTube: ad blocking, SponsorBlock, playback speed and more.
 
-| Button | Does |
-| --- | --- |
-| A, B | Select, back |
-| D-pad, sticks | Move |
-| Left stick pressed in | TizenTube's settings |
-| Right stick pressed in | Playback speed |
-
-HOME closes it. `sdmc:/switch/ouncetube/storage/` holds the sign-in, unencrypted:
-do not share that folder, nor the logs, which can hold your IP address.
-
 ## Installing
 
 Unpack the zip from [Releases](https://github.com/nyathea/ouncetube/releases) onto the
@@ -42,8 +32,7 @@ everything else, and takes a while. If the
 [Switch 2 devkit](https://github.com/ouncebrew/ounce-devkit) and Node.js are installed,
 it uses those instead of Docker.
 
-To publish a release, run `tools/release.sh 0.13.0` with the new version. For tests and
-debugging, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+For tests and debugging, see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## License
 
@@ -56,13 +45,11 @@ later and TizenTube GPL-3.0-only; `tools/deps.sh` says where from.
 
 ## Credits
 
-- nyathea: OunceTube
+- nyathea: OunceTube developer
 - The Cobalt Authors (Google): Cobalt and Starboard
 - reisxd and contributors: TizenTube
-- The FFmpeg developers: the AAC decoder; and who ported FFmpeg to Switch 2
+- The FFmpeg developers: the AAC decoder; and Souldbminer who's FFmpeg ounce port was used for this project
 - Xiph.Org and contributors: Opus
 - The WebM project: libvpx, in the test bed only
-- The kaiHEN, libounce and libnx developers: what homebrew on Switch 2 stands on
+- Ouncebrew contributors: for KaiHEN, which makes this all possible
 - Ajay Ramachandran and contributors: SponsorBlock and its data
-
-None of them made or endorse OunceTube, nyathea aside.
