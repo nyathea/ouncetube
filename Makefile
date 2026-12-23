@@ -145,7 +145,7 @@ FONTS := sans-serif=4 serif=3 fcc-captions=2 fallback-lang-non-cjk=2 \
 # took half a second on a computer, and longer on the console.
 UNPACKED := NotoSansCJK-Regular NotoColorEmoji
 # Runs in each page. Built on this computer, not in the container.
-build/tizentube/tizentube.js: tools/build-tizentube.sh
+build/tizentube/tizentube.js: tools/build-tizentube.sh src/tizentube/qrImage.js
 	tools/build-tizentube.sh
 dist: $(GOAL) build/tizentube/tizentube.js
 	mkdir -p dist/ouncetube

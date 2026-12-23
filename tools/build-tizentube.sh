@@ -3,7 +3,7 @@
 # it is. npm takes its packages from its cache where it can.
 cd "$(dirname "$0")/.." || exit 1
 SOURCE=${TIZENTUBE:-deps/TizenTube}; O=build/tizentube
-mkdir -p $O && rm -rf $O/mods $O/dist && cp -R "$SOURCE/mods" $O/ && cp "$SOURCE/package.json" "$SOURCE/LICENSE" $O/ || exit 1
+mkdir -p $O && rm -rf $O/mods $O/dist && cp -R "$SOURCE/mods" $O/ && cp "$SOURCE/package.json" "$SOURCE/LICENSE" $O/ && cp src/tizentube/qrImage.js $O/mods/ui/ || exit 1
 # Some of the packages are for one system only.
 KEY="$(uname -sm) $(cksum < $O/mods/package-lock.json)"
 [ -d $O/node_modules ] && [ "$(cat $O/lock)" = "$KEY" ] || {
@@ -38,6 +38,44 @@ change("features/adblock.js", "?.horizontalListRenderer?.items) continue;\n     
 change("features/adblock.js", "shelve.shelfRenderer.tvhtml5Style = { effects: {} };",
        "shelve.shelfRenderer.tvhtml5Style = { effects: {} };\n"
        "      if (!shelve.shelfRenderer.tvhtml5Style.effects) shelve.shelfRenderer.tvhtml5Style.effects = {};")
+# The settings drew all of these QR codes before they opened for the first
+# time. Now each is drawn when its page opens.
+change("ui/settings.js", """                if (!qrcodes[option.name]) {
+                    const qr = qrcode.qrcode(6, 'H');
+                    qr.addData(option.link);
+                    qr.make();
+
+                    const qrDataImgTag = qr.createImgTag(8, 8);
+                    const qrDataUrl = qrDataImgTag.match(/src="([^"]+)"/)[1];
+                    qrcodes[option.name] = qrDataUrl;
+                }
+""", "")
+change("ui/settings.js", """                        content: overlayPanelItemListRenderer([
+                            overlayMessageRenderer(t('settings.options.socialMedia.qrCodeScanMessage', { name: option.name })),
+                            QrCodeRenderer(qrcodes[option.name])
+                        ])
+""", "                        hasQrCode: true\n")
+change("ui/settings.js", "            option.content,\n", "            option.hasQrCode ? qrCodePage(option.title, option.subtitle) : option.content,\n")
+change("ui/settings.js", "const qrcodes = {};\n", """const qrcodes = {};
+
+function qrCodePage(name, link) {
+    if (!qrcodes[name]) qrcodes[name] = qrImage(link);
+    return overlayPanelItemListRenderer([
+        overlayMessageRenderer(t('settings.options.socialMedia.qrCodeScanMessage', { name })),
+        QrCodeRenderer(qrcodes[name])
+    ]);
+}
+""")
+# Cobalt does not show the GIF images they were.
+for name, path in (("ui/settings.js", "./qrImage.js"), ("resolveCommand.js", "./ui/qrImage.js")):
+    change(name, "import qrcode from 'qrcode-npm';", f"import qrImage from '{path}';")
+change("resolveCommand.js", """            const qr = qrcode.qrcode(6, 'H');
+            qr.addData(shareUrl);
+            qr.make();
+
+            const qrDataImgTag = qr.createImgTag(8, 8);
+            const qrDataUrl = qrDataImgTag.match(/src="([^"]+)"/)[1];
+""", "            const qrDataUrl = qrImage(shareUrl);\n")
 PY
 (cd $O/mods && ../node_modules/.bin/rollup --silent -c rollup.config.js) || exit 1
 python3 - "$O" <<'PY'
@@ -46,7 +84,7 @@ o = sys.argv[1]
 version = json.load(open(o + "/package.json"))["version"]
 script = open(o + "/dist/userScript.js", encoding="utf-8").read()
 open(o + "/tizentube.js", "w", encoding="utf-8").write(f"""// TizenTube {version}, https://github.com/reisxd/TizenTube, GPL-3.0-only (see licenses/).
-// Built by tools/build-tizentube.sh, which also changes adblock.js, config.js and disableWhosWatching.js. Delete this file to run without it.
+// Built by tools/build-tizentube.sh, which also changes adblock.js, config.js, disableWhosWatching.js, resolveCommand.js and settings.js. Delete this file to run without it.
 (function() {{
   if (location.hostname !== 'www.youtube.com' || location.pathname.indexOf('/tv') !== 0) return;
   // It needs a body, and has to come before the page's scripts.
