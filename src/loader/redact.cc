@@ -2,6 +2,7 @@
 
 #include <ctype.h>
 #include <string.h>
+#include <strings.h>
 
 namespace {
 bool IsWord(char c) { return isalnum(static_cast<unsigned char>(c)) || c == '_'; }
@@ -61,7 +62,6 @@ size_t Parameter(const char* p) {
   if (!strchr("?&/", *p) || strncmp(p + 1, "ip", 2) || !strchr("=/", p[3]) || !p[3]) return 0;
   return 4;
 }
-}  // namespace
 
 std::string RedactAddresses(const char* text) {
   std::string out;
@@ -92,3 +92,98 @@ std::string RedactAddresses(const char* text) {
   }
   return out.append(kept);
 }
+
+constexpr char kHidden[] = "[hidden]";
+
+bool EndsWith(const std::string& text, const char* end) {
+  const size_t n = strlen(end);
+  return text.size() >= n && !strcasecmp(text.c_str() + text.size() - n, end);
+}
+
+// Copies a link, which starts at p and has its host at `host`. Returns its end.
+const char* VideoId(const char* p);
+const char* Link(const char* p, const char* host, std::string* out) {
+  const char* const end = p + strcspn(p, " \t\r\n\"'<>");
+  const char* const path = host + strcspn(host, "/?# \t\r\n\"'<>");
+  std::string name(host, path);
+  out->append(p, host);
+  const bool video = EndsWith(name, ".googlevideo.com");
+  *out += video ? "[server].googlevideo.com" : name;
+  if (path == end) return end;
+  // Pictures of videos and people, and the segments that were looked up.
+  if (video || EndsWith(name, ".ytimg.com") || EndsWith(name, ".ggpht.com") || EndsWith(name, ".googleusercontent.com") ||
+      EndsWith(name, ".ajay.app")) {
+    *out += *path;
+    *out += kHidden;
+    return end;
+  }
+  const char* const query = path + strcspn(path, "?# \t\r\n\"'<>");
+  for (const char* s = path; s < query;) {
+    if (const char* id = VideoId(s)) {
+      out->append(s, id);
+      *out += kHidden;
+      s = id + 11;
+    } else {
+      *out += *s++;
+    }
+  }
+  if (query != end) {
+    *out += *query;
+    *out += kHidden;
+  }
+  return end;
+}
+
+bool IsId(char c) { return IsWord(c) || c == '-'; }
+
+// Where a video's ID starts, if p is the name before one, else null.
+const char* VideoId(const char* p) {
+  const char* s = nullptr;
+  for (const char* name : {"video_id", "videoId", "docid", "watch?v", "watch%3Fv", "/vi/", "/vi_webp/", "/shorts/", "/embed/", "/live/"})
+    if (!strncasecmp(p, name, strlen(name))) s = p + strlen(name);
+  if (!s) return nullptr;
+  // What may be between: = : quotes, spaces, and those as links write them.
+  for (;;) {
+    if (*s && strchr("=:\"'\\ ", *s)) ++s;
+    else if (!strncasecmp(s, "%3D", 3) || !strncasecmp(s, "%22", 3) || !strncasecmp(s, "%3A", 3)) s += 3;
+    else break;
+  }
+  size_t length = 0;
+  while (IsId(s[length])) ++length;
+  return length == 11 ? s : nullptr;
+}
+
+std::string RedactLinks(const char* text) {
+  std::string out;
+  for (const char* p = text; *p;) {
+    if (!strncasecmp(p, "http", 4)) {
+      const char* s = p + 4 + (tolower(static_cast<unsigned char>(p[4])) == 's');
+      if (!strncmp(s, "://", 3)) {
+        p = Link(p, s + 3, &out);
+        continue;
+      }
+    }
+    if (const char* id = VideoId(p)) {
+      out.append(p, id);
+      out += kHidden;
+      p = id + 11;
+      continue;
+    }
+    // A server's name on its own, such as rr4---sn-abc.
+    if (IsId(*p) && (p == text || !IsId(p[-1]))) {
+      const char* end = p;
+      while (IsId(*end)) ++end;
+      const std::string word(p, end);
+      if (word.find("---sn-") != std::string::npos || !strncmp(p, "sn-", 3)) {
+        out += "[server]";
+        p = end;
+        continue;
+      }
+    }
+    out += *p++;
+  }
+  return out;
+}
+}  // namespace
+
+std::string RedactLog(const char* text) { return RedactAddresses(RedactLinks(text).c_str()); }

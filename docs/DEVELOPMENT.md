@@ -35,9 +35,9 @@ image named `ouncevk:latest`, from `switch2/toolchain/Dockerfile` of
 ## Logs
 
 The console writes `cobalt.log` and `gpu.log` to `sdmc:/switch/ouncetube/`, and keeps the
-log before as `cobalt-previous.log`. IP addresses
-are replaced by `[IP]` (`src/loader/redact.cc`), but the logs still show which videos
-were watched. Logs from 0.12.2 and before can hold your IP address.
+log before as `cobalt-previous.log`. `src/loader/redact.cc`
+hides IP addresses, video IDs, the names of video servers, and what follows `?` or `#` in
+links. Logs from 0.12.2 and before still have all of it, so do not post those.
 
 `Late frame` lines say what the drawing thread did in a frame that came late during a
 video (`src/sb/frame_time.cc`). A long time that is in no listed call means it waited.
