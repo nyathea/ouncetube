@@ -76,6 +76,38 @@ change("resolveCommand.js", """            const qr = qrcode.qrcode(6, 'H');
             const qrDataImgTag = qr.createImgTag(8, 8);
             const qrDataUrl = qrDataImgTag.match(/src="([^"]+)"/)[1];
 """, "            const qrDataUrl = qrImage(shareUrl);\n")
+# The sidebar's settings took all that does not open a page for Search, also
+# Shorts: hiding one hid both, and Shorts could not be moved.
+change("ui/ytUI.js", "function buttonItem(", """export function guideItemId(item) {
+    const endpoint = item.guideEntryRenderer?.navigationEndpoint;
+    return endpoint?.browseEndpoint?.browseId || (endpoint?.searchEndpoint && 'search') || (endpoint?.reelWatchEndpoint && 'shorts')
+        || item.guideEntryRenderer?.icon?.iconType;
+}
+
+function buttonItem(""")
+change("ui/sidebarModification.js", "import { buttonItem, ", "import { guideItemId, buttonItem, ")
+change("ui/sidebarModification.js", """parameters.item.guideEntryRenderer.navigationEndpoint?.browseEndpoint?.browseId
+            || (parameters.item.guideEntryRenderer.navigationEndpoint?.searchEndpoint && 'search');""", "guideItemId(parameters.item);")
+change("ui/sidebarModification.js", "item.guideEntryRenderer.navigationEndpoint?.browseEndpoint ? item.guideEntryRenderer.navigationEndpoint.browseEndpoint.browseId : 'search';", "guideItemId(item);")
+change("ui/customGuideAction.js", "import { GuideEntryRenderer }", "import { guideItemId, GuideEntryRenderer }")
+change("ui/customGuideAction.js", """item.guideEntryRenderer?.navigationEndpoint?.browseEndpoint?.browseId
+                || (item.guideEntryRenderer?.navigationEndpoint?.searchEndpoint && 'search');""", "guideItemId(item);")
+change("ui/customGuideAction.js", """                const browseId = item.guideEntryRenderer?.navigationEndpoint?.browseEndpoint?.browseId;
+                if (browseId) {
+                    order.push(browseId);
+                } else if (item.guideEntryRenderer?.navigationEndpoint?.searchEndpoint) {
+                    order.push('search');
+                }
+""", """                const id = guideItemId(item);
+                if (id) order.push(id);
+""")
+change("ui/customGuideAction.js", """copiedItems.findIndex(item => {
+                    const itemBrowseId = item.guideEntryRenderer?.navigationEndpoint?.browseEndpoint?.browseId;
+                    return itemBrowseId === browseId || (browseId === 'search' && item.guideEntryRenderer?.navigationEndpoint?.searchEndpoint);
+                });""", "copiedItems.findIndex(item => guideItemId(item) === browseId);")
+change("ui/customGuideAction.js", """disabledSidebarContents.includes(item.navigationEndpoint?.browseEndpoint ?
+                        item.navigationEndpoint.browseEndpoint.browseId :
+                        'search'))""", "disabledSidebarContents.includes(guideItemId(section.items[j])))")
 PY
 (cd $O/mods && ../node_modules/.bin/rollup --silent -c rollup.config.js) || exit 1
 python3 - "$O" <<'PY'
@@ -84,7 +116,7 @@ o = sys.argv[1]
 version = json.load(open(o + "/package.json"))["version"]
 script = open(o + "/dist/userScript.js", encoding="utf-8").read()
 open(o + "/tizentube.js", "w", encoding="utf-8").write(f"""// TizenTube {version}, https://github.com/reisxd/TizenTube, GPL-3.0-only (see licenses/).
-// Built by tools/build-tizentube.sh, which also changes adblock.js, config.js, disableWhosWatching.js, resolveCommand.js and settings.js. Delete this file to run without it.
+// Built by tools/build-tizentube.sh, which also changes parts of it. Delete this file to run without it.
 (function() {{
   if (location.hostname !== 'www.youtube.com' || location.pathname.indexOf('/tv') !== 0) return;
   // It needs a body, and has to come before the page's scripts.
