@@ -1,12 +1,14 @@
 #!/bin/sh
 # Builds build/tizentube/tizentube.js from a TizenTube checkout, which stays as
-# it is. Takes npm's packages from its cache; NPM_ONLINE=1 lets it download.
+# it is. npm takes its packages from its cache where it can.
 cd "$(dirname "$0")/.." || exit 1
-SOURCE=${TIZENTUBE:-../TizenTube}; O=build/tizentube
+SOURCE=${TIZENTUBE:-deps/TizenTube}; O=build/tizentube
 mkdir -p $O && rm -rf $O/mods $O/dist && cp -R "$SOURCE/mods" $O/ && cp "$SOURCE/package.json" "$SOURCE/LICENSE" $O/ || exit 1
-[ -d $O/node_modules ] && cmp -s $O/mods/package-lock.json $O/lock || {
-  (cd $O/mods && npm ci $([ "$NPM_ONLINE" ] || echo --offline) --ignore-scripts --no-audit --no-fund) || exit 1
-  rm -rf $O/node_modules; mv $O/mods/node_modules $O/ && cp $O/mods/package-lock.json $O/lock
+# Some of the packages are for one system only.
+KEY="$(uname -sm) $(cksum < $O/mods/package-lock.json)"
+[ -d $O/node_modules ] && [ "$(cat $O/lock)" = "$KEY" ] || {
+  (cd $O/mods && npm ci --prefer-offline --ignore-scripts --no-audit --no-fund) || exit 1
+  rm -rf $O/node_modules; mv $O/mods/node_modules $O/ && echo "$KEY" > $O/lock
 }
 python3 - "$O/mods" <<'PY' || exit 1
 import sys
@@ -28,7 +30,7 @@ import json, sys
 o = sys.argv[1]
 version = json.load(open(o + "/package.json"))["version"]
 script = open(o + "/dist/userScript.js", encoding="utf-8").read()
-open(o + "/tizentube.js", "w", encoding="utf-8").write(f"""// TizenTube {version}, https://github.com/reisxd/TizenTube, GPL-3.0-only (see TIZENTUBE-LICENSE).
+open(o + "/tizentube.js", "w", encoding="utf-8").write(f"""// TizenTube {version}, https://github.com/reisxd/TizenTube, GPL-3.0-only (see licenses/).
 // Built by tools/build-tizentube.sh, which also changes config.js and disableWhosWatching.js. Delete this file to run without it.
 (function() {{
   if (location.hostname !== 'www.youtube.com' || location.pathname.indexOf('/tv') !== 0) return;

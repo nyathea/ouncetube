@@ -1,0 +1,54 @@
+# Pushing a tag such as v0.13.0 (tools/release.sh does it) publishes a release.
+# Other pushes, and runs by hand, only build; the zip is on the run's page.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check that the tag is the version
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            build/ffmpeg-switch
+          key: deps-${{ hashFiles('tools/deps.sh', 'tools/build-ffmpeg.sh', 'tools/fetch.sh', 'tools/Dockerfile') }}
+      - run: DOCKER=1 ./build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ouncetube
+          path: dist/ouncetube-*.zip
+          compression-level: 0
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ouncetube
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          printf '%s\n' "Unpack the zip onto the root of the SD card, over an older version if there is one. Your sign-in stays." > notes.md
+          gh release create "$GITHUB_REF_NAME" ouncetube-*.zip --verify-tag --title "OunceTube ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes

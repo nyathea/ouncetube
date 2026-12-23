@@ -1,0 +1,66 @@
+# Development
+
+`./build.sh` builds the package. After that, `make PLATFORM=switch` rebuilds only the
+NRO, in `build/switch/`. `tools/deps.sh` pins what is downloaded to `deps/`; other
+copies work too: `RELEASE` (Cobalt, unpacked), `FFMPEG_SOURCE` and `TIZENTUBE`.
+
+## Releases
+
+`tools/release.sh 0.13.0` sets the version, commits, tags and pushes. The workflow in
+`.github/workflows` then builds and publishes it. Every push to main is built as well,
+and its zip is on the run's page. TizenTube is GPL-3.0 and FFmpeg's decoder LGPL-2.1, so
+who shares a build must also offer their source: `licenses/SOURCES.txt` in the package
+says where it is.
+
+## Test bed
+
+The same code runs in an arm64 Linux container, with Cobalt itself. It needs a Docker
+image named `ouncevk:latest`, from `switch2/toolchain/Dockerfile` of
+[OunceVK](https://github.com/ouncebrew/ouncevk), whose source goes to `deps/ouncevk`.
+
+- `tools/build-mesa-linux.sh` and `tools/build-ffmpeg.sh linux`, once each.
+- `tools/build-dev.sh` builds the NRO and the test bed.
+- `tools/test.sh` runs the tests.
+- `tools/run-linux.sh 20` runs Cobalt for 20 seconds. Pictures and sound go to
+  `build/run-out`. `build/run` is its SD card: put `libcobalt.img` and `content` from
+  `dist/ouncetube` there.
+
+| Setting | Does |
+| --- | --- |
+| `NET=1` | Gives it network |
+| `RUN=name` | Uses another SD card, so that several can run at once |
+| `H264=1`, `AAC=1` | Allows only that video or sound format |
+| `KEYS=8:A,10:Down/2000` | Presses buttons: second, name, milliseconds |
+
+## Logs
+
+The console writes `cobalt.log` and `gpu.log` to `sdmc:/switch/ouncetube/`, and keeps the
+log before as `cobalt-previous.log`. They can hold your IP address.
+
+`Late frame` lines say what the drawing thread did in a frame that came late during a
+video (`src/sb/frame_time.cc`). A long time that is in no listed call means it waited.
+
+To name an address from a crash report (`libcobalt+0x...`), get the unstripped library
+of the same build from Cobalt's release page:
+
+    aarch64-none-elf-addr2line -Cfie libcobalt.so 0x...
+
+## TizenTube
+
+It runs in the page from `content/web/debug_backend/tizentube.js`; without that file
+nothing of it is active. `src/loader/page_script.cc` starts it, and lets it reach
+SponsorBlock's servers, which the page's policy refuses. The addresses there are for
+Cobalt 5.60.2 only; with another build OunceTube runs without it.
+
+## Files
+
+| Path | Contents |
+| --- | --- |
+| `assets` | The icon: 256x256 JPEG for the NRO, and the SVG it was drawn from |
+| `src/loader` | Maps, links and starts the image |
+| `src/sb` | Starboard parts that both platforms share |
+| `src/switch`, `src/linux` | Platform parts |
+| `third_party/cobalt25/starboard/content/fonts` | Cobalt's fonts, for the package |
+| `third_party/opus` | Unchanged Opus from there |
+| `third_party/libvpx` | The same; for the test bed only, where it stands in for the hardware |
+| `third_party/cobalt25` | Unchanged Starboard sources from `25.lts.stable` (BSD) |

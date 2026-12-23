@@ -1,6 +1,7 @@
 # make PLATFORM=linux    the test bed (in an arm64 Linux container)
 # make PLATFORM=switch   the NRO
 PLATFORM ?= switch
+VERSION := $(shell cat VERSION)
 SB := third_party/cobalt25
 S := $(SB)/starboard
 B := build/$(PLATFORM)
@@ -71,6 +72,8 @@ DEFINES := -DSB_API_VERSION=15 -DSTARBOARD -DSTARBOARD_IMPLEMENTATION -DCOBALT_B
 	$(foreach t,CHAR:1 DOUBLE:8 ENUM:4 FLOAT:4 INT:4 LLONG:8 SHORT:2,-DSB_SIZE_OF_$(subst :,=,$t))
 CXXFLAGS := -std=gnu++17 -O2 -g -fsigned-char -include time.h -MMD -MP $(FLAGS) $(DEFINES) -I$(SB) -I. -Isrc/loader -Isrc/sb
 $B/src/%.o: CXXFLAGS += -Wall
+$B/src/switch/platform.o: CXXFLAGS += -DVERSION='"$(VERSION)"'
+$B/src/switch/platform.o: VERSION
 $(patsubst %.cc,$B/%.o,$(PLAYER)): CXXFLAGS += -include src/sb/player_thread.h -DPLAYER_THREADS
 $B/$S/shared/gles/system_gles3.o: CXXFLAGS += -DSbGetGlesInterface=SystemGlesInterface
 $B/$S/shared/pthread/condition_variable_wait_timed.o: CXXFLAGS += -DSbConditionVariableWaitTimed=RawConditionVariableWaitTimed
@@ -103,13 +106,13 @@ $B/libstubs.a: $(STUB_OBJECTS)
 	@$(or $(AR),ar) rcs $@ $^
 $B/cobalt $B/ouncetube.elf: $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $(OBJECTS) $B/libstubs.a $(LIBS) -o $@
-$B/ouncetube.nacp: Makefile
-	nacptool --create "OunceTube" "nyathea, The Cobalt Authors, reisxd (TizenTube) and contributors" 0.12.2 $@
+$B/ouncetube.nacp: Makefile VERSION
+	nacptool --create "OunceTube" "nyathea, The Cobalt Authors, reisxd (TizenTube) and contributors" $(VERSION) $@
 $B/ouncetube.nro: $B/ouncetube.elf $B/ouncetube.nacp assets/icon.jpg
 	elf2nro $< $@ --nacp=$B/ouncetube.nacp --icon=assets/icon.jpg
 clean:
 	rm -rf $B
-.PHONY: all clean dist test
+.PHONY: all clean dist test zip
 .DEFAULT_GOAL := all
 -include $(OBJECTS:.o=.d) $(STUB_OBJECTS:.o=.d)
 
@@ -120,7 +123,7 @@ $B/memory_test: tests/memory_test.cc src/switch/memory.cc $(filter-out %/loader/
 $B/waiter_test: tests/waiter_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/waiter_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 # Everything for the SD card. RELEASE is the unpacked official build.
-RELEASE ?= ../cobalt-prebuilt/crx
+RELEASE ?= deps/cobalt
 # The "standard" set of Cobalt's build.
 FONTS := sans-serif=4 serif=3 fcc-captions=2 fallback-lang-non-cjk=2 \
 	fallback-lang-cjk=1 fallback-historic=1 fallback-color-emoji=1 fallback-symbols=1
@@ -136,8 +139,19 @@ dist: $(GOAL) build/tizentube/tizentube.js
 		-o dist/ouncetube/content/fonts/fonts.xml -f $S/content/fonts/font_files $(FONTS)) dist/ouncetube/content/fonts/
 	cp $(GOAL) dist/ouncetube/
 	cp build/tizentube/tizentube.js dist/ouncetube/content/web/debug_backend/
-	cp build/tizentube/LICENSE dist/ouncetube/TIZENTUBE-LICENSE
-	cp LICENSE dist/ouncetube/
+	mkdir -p dist/ouncetube/licenses
+	cp LICENSE dist/ouncetube/licenses/OunceTube.txt
+	cp build/tizentube/LICENSE dist/ouncetube/licenses/TizenTube.txt
+	cp $(SB)/LICENSE dist/ouncetube/licenses/Cobalt.txt
+	cp $S/content/fonts/LICENSES.txt dist/ouncetube/licenses/Fonts.txt
+	cp third_party/opus/src/COPYING dist/ouncetube/licenses/Opus.txt
+	cp $(or $(FFMPEG_SOURCE),deps/FFmpeg)/COPYING.LGPLv2.1 dist/ouncetube/licenses/FFmpeg.txt
+	python3 -I tools/make_sources.py $(VERSION) > dist/ouncetube/licenses/SOURCES.txt
+# The same, from nothing, to unpack onto the SD card.
+zip:
+	rm -rf dist/ouncetube
+	$(MAKE) dist PLATFORM=switch
+	python3 -I tools/make_zip.py dist/ouncetube dist/ouncetube-$(VERSION).zip
 $B/root_test: tests/root_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/root_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 $B/egl_test $B/input_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
