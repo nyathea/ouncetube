@@ -264,7 +264,7 @@ int main(int argc, char** argv) {
   chdir("sdmc:/");
   // The GPU driver's messages. Its own file, as its writes do not use our lock.
   if (freopen("sdmc:" ROOT "/gpu.log", "w", stderr)) setvbuf(stderr, nullptr, _IOLBF, 0);
-  printf("OunceTube " VERSION "\nLog: sdmc:" ROOT "/cobalt.log\n\n");
+  PlatformLog("OunceTube " VERSION "\n");
   consoleUpdate(nullptr);
 
   SocketInitConfig sockets = *socketGetDefaultInitConfig();
@@ -290,6 +290,12 @@ int main(int argc, char** argv) {
   padInitializeDefault(&pad);
   bool told = false;
   unsigned frame = 0;
+  // The screen stays black until Cobalt draws, normally for half a second. Only
+  // if that fails or takes 10 seconds does it show the log's last lines.
+  constexpr unsigned kShowAfter = 10 * 60;
+  constexpr size_t kShownText = 2400;  // Less than the screen holds.
+  bool shown = false;
+  std::string unshown;
   while (appletMainLoop()) {
     if (g_finished && !told) {
       PlatformLog("\nFinished. Press HOME and close the app.\n");
@@ -311,7 +317,19 @@ int main(int argc, char** argv) {
       svcSleepThread(16'000'000);
       continue;
     }
-    fputs(text.c_str(), stdout);
+    if (shown) {
+      fputs(text.c_str(), stdout);
+    } else {
+      unshown += text;
+      if (unshown.size() > kShownText) {
+        const size_t line = unshown.find('\n', unshown.size() - kShownText);
+        unshown.erase(0, line == std::string::npos ? unshown.size() - kShownText : line + 1);
+      }
+      if (told || frame >= kShowAfter) {
+        printf("OunceTube " VERSION "%s\nLog: sdmc:" ROOT "/cobalt.log\n\n%s", told ? " could not start" : " is still starting", unshown.c_str());
+        shown = true;
+      }
+    }
     consoleUpdate(nullptr);
   }
   {
