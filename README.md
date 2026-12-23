@@ -1,2 +1,2 @@
-# cobalt-ounce
+# ouncetube
 .
