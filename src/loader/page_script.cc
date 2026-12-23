@@ -8,6 +8,7 @@
 #include "page_script.h"
 
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -15,6 +16,16 @@
 
 #include "platform.h"
 #include "starboard/common/log.h"
+
+// src/loader/screen.js, inside the program.
+asm(R"(
+.pushsection .rodata.screen_js, "a"
+.global screen_js, screen_js_end
+screen_js: .incbin "src/loader/screen.js"
+screen_js_end:
+.popsection
+)");
+extern "C" const char screen_js[], screen_js_end[];
 
 namespace {
 constexpr const char* kScripts[] = {"screen.js", "tizentube.js"};
@@ -55,9 +66,25 @@ void (*g_thaw)(void* agent, void* state);
 bool (*g_run_script_file)(void* runner, const String& name);
 bool (*g_can_load)(const void* policy, int type, const String& url, bool redirected);
 
+std::string Path(const char* script) { return std::string(PlatformRoot()) + "/content/web/debug_backend/" + script; }
+
 bool Exists(const char* script) {
   struct stat info;
-  return !stat((std::string(PlatformRoot()) + "/content/web/debug_backend/" + script).c_str(), &info);
+  return !stat(Path(script).c_str(), &info);
+}
+
+// Cobalt runs only files, so the one in the program goes to the SD card.
+void WriteScreenScript() {
+  const std::string script(screen_js, screen_js_end), path = Path("screen.js");
+  std::string old(script.size() + 1, 0);
+  if (FILE* file = fopen(path.c_str(), "rb")) {
+    old.resize(fread(&old[0], 1, old.size(), file));
+    fclose(file);
+    if (old == script) return;
+  }
+  FILE* file = fopen(path.c_str(), "wb");
+  const bool written = file && fwrite(script.data(), 1, script.size(), file) == script.size();
+  if ((file && fclose(file)) || !written) SB_LOG(ERROR) << "Page script: cannot write screen.js";
 }
 
 void Thaw(void* agent, void* state) {
@@ -102,6 +129,7 @@ bool PageScriptExists() {
 }
 
 void PageScriptInstall(const CobaltImage& image) {
+  WriteScreenScript();
   if (!PageScriptExists()) return;
   if (memcmp(image.base + kBuildIdOffset, kBuildId, sizeof(kBuildId)) ||
       !Holds(image, kThawEntry, kThaw, &g_thaw) || !Holds(image, kCanLoadEntry, kCanLoad, &g_can_load)) {

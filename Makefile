@@ -74,6 +74,7 @@ CXXFLAGS := -std=gnu++17 -O2 -g -fsigned-char -include time.h -MMD -MP $(FLAGS) 
 $B/src/%.o: CXXFLAGS += -Wall
 $B/src/switch/platform.o: CXXFLAGS += -DVERSION='"$(VERSION)"'
 $B/src/switch/platform.o: VERSION
+$B/src/loader/page_script.o: src/loader/screen.js
 $(patsubst %.cc,$B/%.o,$(PLAYER)): CXXFLAGS += -include src/sb/player_thread.h -DPLAYER_THREADS
 $B/$S/shared/gles/system_gles3.o: CXXFLAGS += -DSbGetGlesInterface=SystemGlesInterface
 $B/$S/shared/pthread/condition_variable_wait_timed.o: CXXFLAGS += -DSbConditionVariableWaitTimed=RawConditionVariableWaitTimed
@@ -138,7 +139,7 @@ dist: $(GOAL) build/tizentube/tizentube.js
 	cp $$(PYTHONDONTWRITEBYTECODE=1 python3 $S/content/fonts/scripts/filter_fonts.py -i $S/content/fonts/config/common/fonts.xml \
 		-o dist/ouncetube/content/fonts/fonts.xml -f $S/content/fonts/font_files $(FONTS)) dist/ouncetube/content/fonts/
 	cp $(GOAL) dist/ouncetube/
-	cp src/loader/screen.js build/tizentube/tizentube.js dist/ouncetube/content/web/debug_backend/
+	cp build/tizentube/tizentube.js dist/ouncetube/content/web/debug_backend/
 	mkdir -p dist/ouncetube/licenses
 	cp LICENSE dist/ouncetube/licenses/OunceTube.txt
 	cp build/tizentube/LICENSE dist/ouncetube/licenses/TizenTube.txt

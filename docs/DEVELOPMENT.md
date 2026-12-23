@@ -52,8 +52,10 @@ of the same build from Cobalt's release page:
 
 ## Undocking
 
-`src/loader/screen.js` runs in the page from `content/web/debug_backend/screen.js`. When the
-screen gets smaller it changes a playing video above 1080p to 1080p, and back when docked.
+`src/loader/screen.js` is inside the program, which writes it to
+`content/web/debug_backend/` and runs it in the page. When the screen gets smaller it changes
+a playing video above 1080p to 1080p, and takes the larger sizes out of the quality menu;
+docked again, both come back.
 
 ## TizenTube
 
