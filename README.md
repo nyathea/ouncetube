@@ -4,11 +4,10 @@
 
 A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's official Cobalt
 25 LTS (`libcobalt.so`, Evergreen arm64) as homebrew, with a loader and a Starboard
-15 port. Not made or endorsed by YouTube, Google or Nintendo.
+15 port. Not made or endorsed by Google or Nintendo.
 
 - VP9 and H.264 up to 1080p60, SDR, on the video hardware; Opus and AAC sound;
-  live streams. H.264 has run in the test bed only so far.
-- Sign-in, which stays; controllers.
+  live streams.
 - TizenTube: ad blocking, SponsorBlock, playback speed and more.
 
 ## Installing
