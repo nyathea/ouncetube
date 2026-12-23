@@ -141,6 +141,9 @@ RELEASE ?= deps/cobalt
 # The "standard" set of Cobalt's build.
 FONTS := sans-serif=4 serif=3 fcc-captions=2 fallback-lang-non-cjk=2 \
 	fallback-lang-cjk=1 fallback-historic=1 fallback-color-emoji=1 fallback-symbols=1
+# Cobalt goes through these two for each new symbol. Unpacking them each time
+# took half a second on a computer, and longer on the console.
+UNPACKED := NotoSansCJK-Regular NotoColorEmoji
 # Runs in each page. Built on this computer, not in the container.
 build/tizentube/tizentube.js: tools/build-tizentube.sh
 	tools/build-tizentube.sh
@@ -150,7 +153,10 @@ dist: $(GOAL) build/tizentube/tizentube.js
 	cp -Rf $(RELEASE)/content dist/ouncetube/
 	chmod -R u+w dist/ouncetube
 	cp $$(PYTHONDONTWRITEBYTECODE=1 python3 $S/content/fonts/scripts/filter_fonts.py -i $S/content/fonts/config/common/fonts.xml \
-		-o dist/ouncetube/content/fonts/fonts.xml -f $S/content/fonts/font_files $(FONTS)) dist/ouncetube/content/fonts/
+		-o build/fonts.xml -f $S/content/fonts/font_files $(FONTS) | tr ' ' '\n' | grep -v $(UNPACKED:%=-e /%.woff2)) dist/ouncetube/content/fonts/
+	node tools/unpack_font.js $S/content/fonts/font_files/NotoSansCJK-Regular.woff2 dist/ouncetube/content/fonts/NotoSansCJK-Regular.ttc
+	node tools/unpack_font.js $S/content/fonts/font_files/NotoColorEmoji.woff2 dist/ouncetube/content/fonts/NotoColorEmoji.ttf
+	sed 's/NotoSansCJK-Regular.woff2/NotoSansCJK-Regular.ttc/; s/NotoColorEmoji.woff2/NotoColorEmoji.ttf/' build/fonts.xml > dist/ouncetube/content/fonts/fonts.xml
 	cp $(GOAL) dist/ouncetube/
 	cp build/tizentube/tizentube.js dist/ouncetube/content/web/debug_backend/
 	mkdir -p dist/ouncetube/licenses
