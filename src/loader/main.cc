@@ -1,5 +1,7 @@
 // Starts Cobalt: Starboard's application loop runs, and its first event
 // loads the image and is passed on to it.
+#include <errno.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -48,6 +50,13 @@ void SbEventHandle(const SbEvent* event) {
   if (g_cobalt_event) g_cobalt_event(event);
 }
 
+// YouTube's page stores a still splash screen each time, and Cobalt prefers a
+// stored one to ours. The name is https://www.youtube.com/tv in base64.
+static void ForgetStoredSplashScreen() {
+  const std::string path = std::string(PlatformRoot()) + "/cache/splash_screen/aHR0cHM6Ly93d3cueW91dHViZS5jb20vdHY=/splash.html";
+  if (unlink(path.c_str()) && errno != ENOENT) SB_LOG(WARNING) << "Cannot remove the stored splash screen: " << strerror(errno);
+}
+
 int CobaltMain(int argc, char** argv) {
   // This QA build otherwise lets the whole network control and debug it.
   static char arguments[][40] = {"--disable_webdriver", "--dev_servers_listen_ip=127.0.0.1"};
@@ -57,6 +66,7 @@ int CobaltMain(int argc, char** argv) {
   if (all.empty()) all.push_back(const_cast<char*>("cobalt"));
   for (char* argument : arguments) all.push_back(argument);
   if (!PlatformInitialize()) return 1;
+  ForgetStoredSplashScreen();
   all.push_back(PageScriptExists() ? no_server : no_debugger);
   int result;
   {

@@ -19,11 +19,14 @@ namespace {
 const char* RasterizerType() { return "direct-gles"; }
 bool DisableJit() { return false; }              // V8 runs its interpreter.
 
+// The animation that comes with Cobalt, in content/web.
+const char* SplashScreenUrl() { return "file:///cobalt/browser/splash_screen/youtube_splash_screen.html"; }
+
 namespace d = ::starboard::common;
 const CobaltExtensionConfigurationApi kConfiguration = {
     kCobaltExtensionConfigurationName, 3,
     &d::CobaltUserOnExitStrategyDefault, &d::CobaltRenderDirtyRegionOnlyDefault, &d::CobaltEglSwapIntervalDefault,
-    &d::CobaltFallbackSplashScreenUrlDefault, &d::CobaltEnableQuicDefault, &d::CobaltSkiaCacheSizeInBytesDefault,
+    &SplashScreenUrl, &d::CobaltEnableQuicDefault, &d::CobaltSkiaCacheSizeInBytesDefault,
     &d::CobaltOffscreenTargetCacheSizeInBytesDefault, &d::CobaltEncodedImageCacheSizeInBytesDefault,
     &d::CobaltImageCacheSizeInBytesDefault, &d::CobaltLocalTypefaceCacheSizeInBytesDefault,
     &d::CobaltRemoteTypefaceCacheSizeInBytesDefault, &d::CobaltMeshCacheSizeInBytesDefault,

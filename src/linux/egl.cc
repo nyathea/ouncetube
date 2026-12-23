@@ -62,9 +62,10 @@ void PlatformFrameDone() {
     std::lock_guard<std::mutex> lock(mutex);
     latest.swap(pixels);
   }
+  static const int wait = getenv("COBALT_FRAME_MS") ? atoi(getenv("COBALT_FRAME_MS")) : 1000;
   static const bool started = (std::thread([] {
     for (int second = 1;; ++second) {
-      std::this_thread::sleep_for(std::chrono::seconds(1));
+      std::this_thread::sleep_for(std::chrono::milliseconds(wait));
       std::vector<unsigned char> frame;
       {
         std::lock_guard<std::mutex> lock(mutex);
