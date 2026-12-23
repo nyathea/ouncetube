@@ -6,6 +6,7 @@
 #include <string>
 
 #include "platform.h"
+#include "redact.h"
 #include "starboard/common/configuration_defaults.h"
 #include "starboard/common/log.h"
 #include "starboard/common/string.h"
@@ -85,11 +86,11 @@ bool SbSystemGetProperty(SbSystemPropertyId id, char* out, int size) {
   return out && starboard::strlcpy(out, value, size) < size;
 }
 
-void SbLogRaw(const char* message) { PlatformLog(message); }
+void SbLogRaw(const char* message) { PlatformLog(RedactAddresses(message).c_str()); }
 void SbLogFlush() {}
-void SbLog(SbLogPriority, const char* message) { PlatformLog(message); }
+void SbLog(SbLogPriority, const char* message) { PlatformLog(RedactAddresses(message).c_str()); }
 void SbLogFormat(const char* format, va_list arguments) {
   char text[4096];
   vsnprintf(text, sizeof(text), format, arguments);
-  PlatformLog(text);
+  PlatformLog(RedactAddresses(text).c_str());
 }
