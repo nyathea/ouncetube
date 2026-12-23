@@ -1,0 +1,15 @@
+#pragma once
+bool PlatformInitialize();
+void PlatformFinish();
+// The directory with libcobalt.img and content/, without a trailing slash.
+const char* PlatformRoot();
+void PlatformLog(const char* text);
+void PlatformThreadStarted(int starboard_priority);
+// Around eglCreateContext: the threads that it starts work for this one.
+void PlatformCreatingContext(bool creating);
+
+// Gives the screen to Cobalt and returns the native window for EGL, or
+// nullptr. The size is the picture's.
+void* PlatformOpenWindow(int* width, int* height);
+// Only the test bed does something here: it keeps some frames as pictures.
+void PlatformFrameDone();

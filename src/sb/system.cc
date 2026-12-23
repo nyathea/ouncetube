@@ -1,0 +1,95 @@
+// System functions that the two platforms share.
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+
+#include <string>
+
+#include "platform.h"
+#include "starboard/common/configuration_defaults.h"
+#include "starboard/common/log.h"
+#include "starboard/common/string.h"
+#include "starboard/extension/configuration.h"
+#include "starboard/log.h"
+#include "starboard/shared/starboard/get_home_directory.h"
+#include "starboard/system.h"
+
+namespace {
+const char* RasterizerType() { return "direct-gles"; }
+bool DisableJit() { return false; }              // V8 runs its interpreter.
+
+namespace d = ::starboard::common;
+const CobaltExtensionConfigurationApi kConfiguration = {
+    kCobaltExtensionConfigurationName, 3,
+    &d::CobaltUserOnExitStrategyDefault, &d::CobaltRenderDirtyRegionOnlyDefault, &d::CobaltEglSwapIntervalDefault,
+    &d::CobaltFallbackSplashScreenUrlDefault, &d::CobaltEnableQuicDefault, &d::CobaltSkiaCacheSizeInBytesDefault,
+    &d::CobaltOffscreenTargetCacheSizeInBytesDefault, &d::CobaltEncodedImageCacheSizeInBytesDefault,
+    &d::CobaltImageCacheSizeInBytesDefault, &d::CobaltLocalTypefaceCacheSizeInBytesDefault,
+    &d::CobaltRemoteTypefaceCacheSizeInBytesDefault, &d::CobaltMeshCacheSizeInBytesDefault,
+    &d::CobaltSoftwareSurfaceCacheSizeInBytesDefault, &d::CobaltImageCacheCapacityMultiplierWhenPlayingVideoDefault,
+    &d::CobaltSkiaGlyphAtlasWidthDefault, &d::CobaltSkiaGlyphAtlasHeightDefault,
+    &d::CobaltJsGarbageCollectionThresholdInBytesDefault, &d::CobaltReduceCpuMemoryByDefault,
+    &d::CobaltReduceGpuMemoryByDefault, &d::CobaltGcZealDefault, &RasterizerType, &DisableJit,
+    &d::CobaltFallbackSplashScreenTopicsDefault, &d::CobaltCanStoreCompiledJavascriptDefault,
+};
+
+bool MakeDirectory(const std::string& path) {
+  struct stat info;
+  return !stat(path.c_str(), &info) ? S_ISDIR(info.st_mode) : !mkdir(path.c_str(), 0700);
+}
+}  // namespace
+
+namespace starboard::shared::starboard {
+// Where Cobalt's storage record (cookies, local storage) goes.
+bool GetHomeDirectory(char* out, int size) {
+  return SbSystemGetPath(kSbSystemPathStorageDirectory, out, size);
+}
+}  // namespace starboard::shared::starboard
+
+const void* SbSystemGetExtension(const char* name) {
+  return strcmp(name, kCobaltExtensionConfigurationName) ? nullptr : &kConfiguration;
+}
+
+bool SbSystemGetPath(SbSystemPathId id, char* out, int size) {
+  if (!out || size <= 0) return false;
+  std::string path = PlatformRoot();
+  bool create = true;
+  switch (id) {
+    case kSbSystemPathContentDirectory: path += "/content"; create = false; break;
+    case kSbSystemPathCacheDirectory: path += "/cache"; break;
+    case kSbSystemPathDebugOutputDirectory: path += "/log"; break;
+    case kSbSystemPathTempDirectory: path += "/tmp"; break;
+    case kSbSystemPathStorageDirectory: path += "/storage"; break;
+    case kSbSystemPathExecutableFile: path += "/cobalt.nro"; create = false; break;
+    // Cobalt's own fonts are in the content directory.
+    default: return false;
+  }
+  if (create && !MakeDirectory(path)) return false;
+  return starboard::strlcpy(out, path.c_str(), size) < size;
+}
+
+bool SbSystemGetProperty(SbSystemPropertyId id, char* out, int size) {
+  const char* value = nullptr;
+  switch (id) {
+    case kSbSystemPropertyFriendlyName: value = "Cobalt homebrew"; break;
+    case kSbSystemPropertyBrandName: value = "Homebrew"; break;
+    case kSbSystemPropertyModelName: value = "CobaltOunce"; break;
+    case kSbSystemPropertyChipsetModelNumber: value = "Unknown"; break;
+    case kSbSystemPropertyFirmwareVersion: value = "0.1"; break;
+    case kSbSystemPropertyModelYear: value = "2025"; break;
+    case kSbSystemPropertySystemIntegratorName: value = "Homebrew"; break;
+    case kSbSystemPropertyPlatformName: value = "Homebrew; Switch 2"; break;
+    // No certification scope or key: this is not a certified device.
+    default: return false;
+  }
+  return out && starboard::strlcpy(out, value, size) < size;
+}
+
+void SbLogRaw(const char* message) { PlatformLog(message); }
+void SbLogFlush() {}
+void SbLog(SbLogPriority, const char* message) { PlatformLog(message); }
+void SbLogFormat(const char* format, va_list arguments) {
+  char text[4096];
+  vsnprintf(text, sizeof(text), format, arguments);
+  PlatformLog(text);
+}

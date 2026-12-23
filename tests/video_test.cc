@@ -1,0 +1,170 @@
+// The video decoder against hardware that is scripted here: it reports what
+// would hang or fail a real one.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <switch2/video/decoder.h>
+#include <unistd.h>
+
+#include <atomic>
+#include <deque>
+#include <functional>
+#include <mutex>
+#include <vector>
+
+#include "starboard/shared/starboard/player/job_queue.h"
+#include "video_decoder.h"
+
+#define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); fflush(stdout); _exit(1); } } while (0)
+
+using starboard::shared::starboard::player::InputBuffer;
+using starboard::shared::starboard::player::InputBuffers;
+using starboard::shared::starboard::player::JobQueue;
+using Frame = starboard::shared::starboard::player::filter::VideoFrame;
+using Decoder = starboard::shared::starboard::player::filter::VideoDecoder;
+
+namespace {
+// The hardware.
+std::mutex g_mutex;
+std::deque<std::pair<s64, bool>> g_ready;
+std::vector<std::pair<u32, u32>> g_created;
+int g_open, g_held, g_submitted, g_last;
+bool g_ended, g_block, g_fail;
+u8 g_pixels[64 * 96];
+}  // namespace
+
+void svcSleepThread(s64 ns) { usleep(ns / 1000); }
+Result videoDecoderCreate(VideoDecoder* d, const VideoDecoderConfig* c) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  CHECK(!g_open);  // One at a time.
+  d->fake = reinterpret_cast<FakeDecoder*>(1);
+  g_open = 1;
+  g_ended = false;
+  g_ready.clear();
+  g_created.push_back({c->width, c->height});
+  return 0;
+}
+Result videoDecoderSubmit(VideoDecoder*, const void*, size_t size, s64 t, bool last, u64) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  CHECK(g_open && size == 3 && !g_ended);  // Nothing may follow the last sample.
+  if (g_fail) return MAKERESULT(111, 7);
+  if (g_block || g_ready.size() + g_held >= 6) return KERNELRESULT(TimedOut);
+  g_ended = last;
+  g_last += last;
+  ++g_submitted;
+  g_ready.push_back({t, last});
+  return 0;
+}
+Result videoDecoderGetFrame(VideoDecoder*, VideoFrame* f, u64) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  *f = {};
+  // One frame stays inside until the end, as with real hardware.
+  if (g_block || g_ready.empty() || (g_ready.size() < 2 && !g_ended)) return KERNELRESULT(TimedOut);
+  *f = {g_created.back().first, g_created.back().second, g_ready.front().first, g_ready.front().second,
+        ViddecTilingMode_PitchLinear, {g_pixels, g_pixels + 64 * 64}, {64, 64}, 0};
+  g_ready.pop_front();
+  ++g_held;
+  return 0;
+}
+void videoDecoderReleaseFrame(VideoDecoder*, VideoFrame*) { std::lock_guard<std::mutex> lock(g_mutex); --g_held; }
+void videoDecoderClose(VideoDecoder*) { std::lock_guard<std::mutex> lock(g_mutex); CHECK(!g_held); g_open = 0; }
+
+namespace {
+JobQueue* g_queue;
+std::vector<int64_t> g_times;
+bool g_eos, g_error, g_need;
+
+void Free(SbPlayer, void*, const void*) {}
+starboard::scoped_refptr<InputBuffer> Sample(int64_t time, int width, int height) {
+  static const uint8_t data[3] = {1, 2, 3};
+  SbPlayerSampleInfo info = {};
+  info.type = kSbMediaTypeVideo;
+  info.buffer = data;
+  info.buffer_size = 3;
+  info.timestamp = time;
+  info.video_sample_info.stream_info.codec = kSbMediaVideoCodecVp9;
+  info.video_sample_info.stream_info.mime = "";
+  info.video_sample_info.stream_info.max_video_capabilities = "";
+  info.video_sample_info.stream_info.frame_width = width;
+  info.video_sample_info.stream_info.frame_height = height;
+  return new InputBuffer(Free, nullptr, nullptr, info);
+}
+bool Wait(const std::function<bool()>& done, int ms = 2000) {
+  for (int i = 0; i < ms; ++i) {
+    g_queue->RunUntilIdle();
+    if (done()) return true;
+    usleep(1000);
+  }
+  return false;
+}
+void Runner(SbDecodeTargetGraphicsContextProvider*, SbDecodeTargetGlesContextRunnerTarget, void*) {}
+}  // namespace
+
+int main() {
+  JobQueue queue;
+  g_queue = &queue;
+  SbDecodeTargetGraphicsContextProvider provider = {};
+  provider.gles_context_runner = Runner;
+  {
+    HardwareVideoDecoder decoder(kSbMediaVideoCodecVp9, &provider);
+    decoder.Initialize(
+        [](Decoder::Status status, const starboard::scoped_refptr<Frame>& frame) {
+          g_need = status == Decoder::kNeedMoreInput;
+          if (frame && frame->is_end_of_stream()) g_eos = true;
+          else if (frame) g_times.push_back(frame->timestamp());
+        },
+        [](SbPlayerError, const std::string& message) { printf("error: %s\n", message.c_str()); g_error = true; });
+    const auto write = [&](int64_t time, int width, int height) {
+      CHECK(Wait([] { return g_need; }));
+      g_need = false;
+      decoder.WriteInputBuffers(InputBuffers{Sample(time, width, height)});
+    };
+    g_need = true;
+
+    // 40 frames with a change of size: all come out, in order, once.
+    for (int i = 0; i < 40; ++i) write(i * 1000, i < 20 ? 64 : 32, i < 20 ? 64 : 32);
+    decoder.WriteEndOfStream();
+    CHECK(Wait([] { return g_eos; }));
+    CHECK(g_times.size() == 40 && g_last == 2 && g_created.size() == 2 && g_created[1].first == 32 && !g_open);
+    for (int i = 0; i < 40; ++i) CHECK(g_times[i] == i * 1000);
+
+    // A seek in the middle, then playing on.
+    decoder.Reset();
+    g_eos = false; g_need = true; g_times.clear();
+    for (int i = 0; i < 5; ++i) write(i * 1000, 64, 64);
+    decoder.Reset();
+    CHECK(!g_open);
+    g_times.clear(); g_need = true;
+    // A pause of more than the time after which the hardware counts as stuck,
+    // and hardware that is busy just afterwards.
+    for (int i = 0; i < 5; ++i) write(50000 + i * 1000, 64, 64);
+    CHECK(Wait([] { return g_times.size() == 3; }));
+    usleep(3'300'000);
+    g_block = true;
+    write(55000, 64, 64);
+    usleep(100'000);
+    g_block = false;
+    decoder.WriteEndOfStream();
+    CHECK(Wait([] { return g_eos; }) && !g_error && g_times.size() == 6 && g_times[0] == 50000);
+
+    // End of stream with no samples at all.
+    decoder.Reset();
+    g_eos = false;
+    decoder.WriteEndOfStream();
+    CHECK(Wait([] { return g_eos; }));
+
+    // Hardware that stops: an error, not a hang. Then one that refuses.
+    decoder.Reset();
+    g_need = true; g_block = true;
+    write(0, 64, 64); write(1000, 64, 64);
+    CHECK(Wait([] { return g_error; }, 5000));
+    decoder.Reset();
+    g_block = false; g_fail = true; g_error = false; g_need = true;
+    write(0, 64, 64); write(1000, 64, 64);
+    CHECK(Wait([] { return g_error; }));
+  }
+  CHECK(!g_open);
+  puts("video_test: ok");
+  fflush(stdout);
+  _exit(0);
+}

@@ -1,0 +1,48 @@
+// The test bed's controller. $COBALT_KEYS is a list of second:button or
+// second:button/milliseconds, for example "8:A,10.5:Down/2000".
+#include "keys.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#include <chrono>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include "input.h"
+#include "starboard/common/log.h"
+
+void StartKeys() {
+  struct Press { double start, end; uint32_t button; };
+  static const struct { const char* name; uint32_t button; } kNames[] = {
+      {"Up", kInputUp}, {"Down", kInputDown}, {"Left", kInputLeft}, {"Right", kInputRight}, {"A", kInputA},
+      {"B", kInputB}, {"X", kInputX}, {"Y", kInputY}, {"L", kInputL}, {"R", kInputR}, {"ZL", kInputZL},
+      {"ZR", kInputZR}, {"Plus", kInputPlus}, {"Minus", kInputMinus}, {"StickL", kInputStickL}, {"StickR", kInputStickR}};
+  const char* text = getenv("COBALT_KEYS");
+  if (!text || !*text) return;
+  std::vector<Press> presses;
+  std::stringstream list(text);
+  for (std::string item; std::getline(list, item, ',');) {
+    const size_t colon = item.find(':'), slash = item.find('/');
+    if (colon == std::string::npos) continue;
+    const std::string name = item.substr(colon + 1, slash == std::string::npos ? slash : slash - colon - 1);
+    const double start = atof(item.c_str());
+    const double length = slash == std::string::npos ? 0.1 : atof(item.c_str() + slash + 1) / 1000;
+    bool known = false;
+    for (const auto& n : kNames)
+      if (name == n.name) presses.push_back({start, start + length, n.button}), known = true;
+    if (!known) SB_LOG(ERROR) << "Unknown button " << name;
+  }
+  std::thread([presses] {
+    const auto begin = std::chrono::steady_clock::now();
+    for (;; std::this_thread::sleep_for(std::chrono::milliseconds(16))) {
+      const double now = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
+      uint32_t held = 0;
+      for (const Press& p : presses)
+        if (now >= p.start && now < p.end) held |= p.button;
+      InputUpdate(held);
+    }
+  }).detach();
+}
