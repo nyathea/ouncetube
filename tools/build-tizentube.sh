@@ -38,6 +38,10 @@ change("features/adblock.js", "?.horizontalListRenderer?.items) continue;\n     
 change("features/adblock.js", "shelve.shelfRenderer.tvhtml5Style = { effects: {} };",
        "shelve.shelfRenderer.tvhtml5Style = { effects: {} };\n"
        "      if (!shelve.shelfRenderer.tvhtml5Style.effects) shelve.shelfRenderer.tvhtml5Style.effects = {};")
+# The rows of a grid, such as those under the player, always have large
+# thumbnails. Shrinking only took away their space, so they overlapped.
+change("features/adblock.js", "if (configRead('enableShrinkingThumbnails')) ",
+       "if (configRead('enableShrinkingThumbnails') && shelve.shelfRenderer.tvhtml5ShelfRendererType !== 'TVHTML5_SHELF_RENDERER_TYPE_GRID') ")
 # The settings drew all of these QR codes before they opened for the first
 # time. Now each is drawn when its page opens.
 change("ui/settings.js", """                if (!qrcodes[option.name]) {
