@@ -11,5 +11,7 @@ void PlatformCreatingContext(bool creating);
 // Gives the screen to Cobalt and returns the native window for EGL, or
 // nullptr. The size is the picture's.
 void* PlatformOpenWindow(int* width, int* height);
+// The platform calls this when the screen has another size, or any time.
+void WindowResized(int width, int height);
 // Only the test bed does something here: it keeps some frames as pictures.
 void PlatformFrameDone();

@@ -12,6 +12,7 @@
 #include "image.h"
 #include "page_script.h"
 #include "platform.h"
+#include "render_size.h"
 #include "starboard/common/log.h"
 #include "starboard/event.h"
 #include "starboard/system.h"
@@ -24,6 +25,7 @@ void LoadCobalt() {
   const std::string path = std::string(PlatformRoot()) + "/libcobalt.img";
   if (!CobaltImageLoad(path.c_str(), &g_image)) return;
   PageScriptInstall(g_image);
+  RenderSizeInstall(g_image);
   const auto sabi = reinterpret_cast<const char* (*)()>(CobaltImageFind(g_image, "GetEvergreenSabiString"));
   const auto agent = reinterpret_cast<const char* (*)()>(CobaltImageFind(g_image, "GetCobaltUserAgentString"));
   if (!sabi || !agent) {

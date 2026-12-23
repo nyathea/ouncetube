@@ -1,5 +1,6 @@
 // Switch 2: heap, log, crash report, code mapping, and the screen thread.
 #include "platform.h"
+#include "platform_window.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -240,14 +241,32 @@ uint8_t* PlatformMapImage(uint8_t* memory, size_t file_size, size_t bss_size, si
   return reinterpret_cast<uint8_t*>(base);
 }
 
+constexpr int kHandheldWidth = 1920, kHandheldHeight = 1080;
+
+// Follows the dock and the TV settings.
+static bool ScreenSize(int* width, int* height) {
+  u32 w = 0, h = 0;
+  if (R_FAILED(nwindowGetDimensions(nwindowGetDefault(), &w, &h)) || !w || !h) return false;
+  *width = w;
+  *height = h;
+  return true;
+}
+
 void* PlatformOpenWindow(int* width, int* height) {
-  *width = 1920;
-  *height = 1080;
   int text = kText;
   if (g_display.compare_exchange_strong(text, kWanted)) {
     while (g_display != kGiven) svcSleepThread(1'000'000);
-    const Result rc = nwindowSetDimensions(nwindowGetDefault(), *width, *height);
-    if (R_FAILED(rc)) SB_LOG(ERROR) << "nwindowSetDimensions: " << 2000 + R_MODULE(rc) << "-" << R_DESCRIPTION(rc);
+    // Docked: what the console's TV settings say, up to 3840x2160.
+    Result rc = nwindowSetModeDimensions(nwindowGetDefault(), kHandheldWidth, kHandheldHeight, 0, 0);
+    if (R_FAILED(rc)) {
+      SB_LOG(ERROR) << "nwindowSetModeDimensions: " << 2000 + R_MODULE(rc) << "-" << R_DESCRIPTION(rc);
+      nwindowSetDimensions(nwindowGetDefault(), kHandheldWidth, kHandheldHeight);
+    }
+  }
+  SB_LOG(INFO) << (appletGetOperationMode() == AppletOperationMode_Console ? "Docked" : "Handheld");
+  if (!ScreenSize(width, height)) {
+    *width = kHandheldWidth;
+    *height = kHandheldHeight;
   }
   return nwindowGetDefault();
 }
@@ -314,6 +333,8 @@ int main(int argc, char** argv) {
     if (g_display == kGiven) {
       if (g_finished) break;  // The user chose to exit. No text could show.
       InputUpdate(ReadController(&pad));
+      int width, height;
+      if (SbWindowIsValid(CurrentWindow()) && ScreenSize(&width, &height)) WindowResized(width, height);
       svcSleepThread(16'000'000);
       continue;
     }

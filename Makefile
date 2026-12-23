@@ -154,12 +154,12 @@ zip:
 	python3 -I tools/make_zip.py dist/ouncetube dist/ouncetube-$(VERSION).zip
 $B/root_test: tests/root_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/root_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-$B/egl_test $B/input_test $B/redact_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
+$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 # With a decoder of its own.
 $B/video_test: tests/video_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o %/linux/video_decoder.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-test: $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/storage_test
+test: $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
 	$B/egl_test
 	$B/clock_test
 	$B/aac_test
@@ -167,6 +167,7 @@ test: $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memor
 	$B/video_test
 	$B/input_test
 	$B/redact_test
+	$B/size_test
 	$B/storage_test
 	$B/root_test
 	$B/memory_test

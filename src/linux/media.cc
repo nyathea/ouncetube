@@ -58,7 +58,10 @@ int PlatformAudioWait() {
 }
 void PlatformThreadUrgent() {}
 void PlatformVideoPlaying(bool playing) { SB_LOG(INFO) << "Video playing: " << playing; }
-bool PlatformVideoSupported(SbMediaVideoCodec codec, int width, int height) {
+bool PlatformVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps) {
+  static const char* const all = getenv("COBALT_4K");  // As the console, to see what YouTube picks.
+  if (all && !strcmp(all, "only") && height && height < 2160) return false;
+  if (all) return HardwareVideoSupported(codec, width, height, fps);
   // $COBALT_H264: only that, to check the form of the samples.
   return codec == (getenv("COBALT_H264") ? kSbMediaVideoCodecH264 : kSbMediaVideoCodecVp9) && width <= 854 && height <= 480;  // Software is slow.
 }

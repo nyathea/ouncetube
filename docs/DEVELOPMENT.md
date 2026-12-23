@@ -30,6 +30,9 @@ image named `ouncevk:latest`, from `switch2/toolchain/Dockerfile` of
 | `NET=1` | Gives it network |
 | `RUN=name` | Uses another SD card, so that several can run at once |
 | `H264=1`, `AAC=1` | Allows only that video or sound format |
+| `SIZES=0:3840x2160,8:1920x1080` | Changes the size of the screen: second, size |
+| `FRAME_MS=200` | Saves pictures more often than each second |
+| `BIG=1`, `BIG=only` | Allows the videos that the console can play, or only 4K |
 | `KEYS=8:A,10:Down/2000` | Presses buttons: second, name, milliseconds |
 
 ## Logs

@@ -8,6 +8,6 @@ cd "$(dirname "$0")/.."; T=$1; shift; R=${RUN:-run}; O=build/$R-out
 mkdir -p build/$R $O/frames && rm -f $O/frames/*
 [ -e build/$R/libcobalt.img ] || { ln -s ../run/libcobalt.img build/$R/; ln -s ../run/content build/$R/content; }
 docker run --rm $N -e LD_LIBRARY_PATH=/w/build/mesa/lib -v "$PWD:/w" -e "COBALT_KEYS=$KEYS" -e COBALT_ROOT=/w/build/$R -e COBALT_FRAMES=/w/$O/frames -e COBALT_SOUND=/w/$O/sound.wav \
-  ${FRAME_MS:+-e COBALT_FRAME_MS=$FRAME_MS} ${H264:+-e COBALT_H264=1} ${AAC:+-e COBALT_AAC=1} ${RELEASE:+-e COBALT_RELEASE=1} ouncevk:latest timeout -s KILL "$T" /w/build/linux/cobalt "$@" 2>&1
+  ${FRAME_MS:+-e COBALT_FRAME_MS=$FRAME_MS} ${SIZES:+-e COBALT_SIZES=$SIZES} ${BIG:+-e COBALT_4K=$BIG} ${H264:+-e COBALT_H264=1} ${AAC:+-e COBALT_AAC=1} ${RELEASE:+-e COBALT_RELEASE=1} ouncevk:latest timeout -s KILL "$T" /w/build/linux/cobalt "$@" 2>&1
 echo "exit $?"
 for f in $O/frames/*.ppm; do [ -f "$f" ] && sips -s format png "$f" --out "${f%.ppm}.png" >/dev/null && rm "$f"; done

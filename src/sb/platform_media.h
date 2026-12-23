@@ -17,5 +17,8 @@ int PlatformAudioWait();
 void PlatformThreadUrgent();
 // Keeps the console awake during a video.
 void PlatformVideoPlaying(bool playing);
-// Whether the decoder takes this codec, 8 bits, up to this size.
-bool PlatformVideoSupported(SbMediaVideoCodec codec, int width, int height);
+// Whether the decoder takes this codec, 8 bits, at this size and speed. Zero is
+// "not said".
+bool PlatformVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps);
+// The same for the console's hardware.
+bool HardwareVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps);

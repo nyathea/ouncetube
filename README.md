@@ -6,7 +6,9 @@ A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's officia
 25 LTS (`libcobalt.so`, Evergreen arm64) as homebrew, with a loader and a Starboard
 15 port. Not made or endorsed by Google or Nintendo.
 
-- VP9 and H.264 up to 1080p60, SDR, on the video hardware; Opus and AAC sound;
+- 4K when docked, if the TV and the console's TV settings have it, and 1080p handheld;
+- VP9 up to 4K30 or 1440p60, and H.264 up to 1080p60, SDR, on the video hardware; Opus and
+  AAC sound;
   live streams.
 - TizenTube: ad blocking, SponsorBlock, playback speed and more.
 

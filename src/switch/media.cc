@@ -68,11 +68,8 @@ void PlatformThreadUrgent() {
 
 void PlatformVideoPlaying(bool playing) { appletSetMediaPlaybackState(playing); }
 
-bool PlatformVideoSupported(SbMediaVideoCodec codec, int width, int height) {
-  if (codec != kSbMediaVideoCodecVp9 && codec != kSbMediaVideoCodecH264) return false;
-  // One side can be 0 for "not said". Shorts are upright.
-  if (!width || !height) return width <= 1920 && height <= 1080;
-  return std::max(width, height) <= 1920 && std::min(width, height) <= 1080;
+bool PlatformVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps) {
+  return HardwareVideoSupported(codec, width, height, fps);
 }
 
 // Cobalt's player names its threads. The console has no names for them.

@@ -5,6 +5,7 @@
 #include <mutex>
 
 #include "input.h"
+#include "platform.h"
 #include "platform_window.h"
 #include "starboard/common/log.h"
 #include "starboard/common/time.h"
@@ -39,6 +40,18 @@ void CobaltApplication::SendKey(SbWindow window, int key, bool press) {
   data->size = {NAN, NAN};
   data->tilt = {NAN, NAN};
   Inject(new Event(kSbEventTypeInput, data, &DeleteDestructor<SbInputData>));
+}
+
+void CobaltApplication::SendWindowSize(SbWindow window) {
+  SbEventWindowSizeChangedData* data = new SbEventWindowSizeChangedData();
+  data->window = window;
+  SbWindowGetSize(window, &data->size);
+  Inject(new Event(kSbEventTypeWindowSizeChanged, data, &DeleteDestructor<SbEventWindowSizeChangedData>));
+}
+
+void WindowResized(int width, int height) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  if (g_application && WindowSetSize(width, height)) g_application->SendWindowSize(CurrentWindow());
 }
 
 void InputUpdate(uint32_t held) {

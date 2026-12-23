@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "platform_media.h"
+#include "platform_window.h"
 #include "starboard/shared/media_session/playback_state.h"
 #include "starboard/shared/starboard/media/media_support_internal.h"
 #include "starboard/shared/starboard/media/media_util.h"
@@ -19,14 +20,28 @@ bool SbMediaIsAudioSupported(SbMediaAudioCodec codec, const MimeType*, int64_t b
          bitrate <= kSbMediaMaxAudioBitrateInBitsPerSecond;
 }
 
+bool HardwareVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps) {
+  if (codec != kSbMediaVideoCodecVp9 && codec != kSbMediaVideoCodecH264) return false;
+  if (!width) width = height * 16 / 9;
+  if (!height) height = width * 9 / 16;
+  if (height > width) return width <= 1080 && height <= 1920;  // Shorts are upright.
+  if (codec == kSbMediaVideoCodecH264) return width <= 1920 && height <= 1080;  // YouTube has no larger ones.
+  // libounce's VIDEO_DECODER_PIXEL_RATE: 3840x2160 at 30, 2560x1440 at 60.
+  return width <= 3840 && height <= 2160 && int64_t{width} * height * fps <= 248832000;
+}
+
 bool SbMediaIsVideoSupported(SbMediaVideoCodec codec, const MimeType*, int profile, int, int depth,
                              SbMediaPrimaryId primaries, SbMediaTransferId transfer, SbMediaMatrixId matrix, int width,
                              int height, int64_t bitrate, int fps, bool) {
   if (depth != 8 || !starboard::shared::starboard::media::IsSDRVideo(depth, primaries, transfer, matrix)) return false;
   if (codec == kSbMediaVideoCodecVp9 && profile > 0) return false;     // 0 is 8 bits, 4:2:0.
   if (codec == kSbMediaVideoCodecH264 && profile > 100) return false;  // High is 100; above are 10 bits and 4:4:4.
+  // Not more than the screen shows: YouTube would play 1440p on a 1080p one.
+  int screen_width = 0, screen_height = 0;
+  WindowSize(&screen_width, &screen_height);
+  if (height <= width && (width > std::max(screen_width, 1920) || height > std::max(screen_height, 1080))) return false;
   // Zero is "not said".
-  return PlatformVideoSupported(codec, width, height) && bitrate <= kSbMediaMaxVideoBitrateInBitsPerSecond &&
+  return PlatformVideoSupported(codec, width, height, fps) && bitrate <= kSbMediaMaxVideoBitrateInBitsPerSecond &&
          fps <= 60;
 }
 
