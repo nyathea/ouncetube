@@ -86,7 +86,7 @@ $B/src/switch/platform.o $B/src/switch/code_memory.o: $B/jit
 $B/jit: FORCE
 	@mkdir -p $B
 	@echo $(JIT) | cmp -s - $@ || echo $(JIT) > $@
-$B/src/loader/page_script.o: src/loader/screen.js src/loader/keyboard.js
+$B/src/loader/page_script.o: src/loader/screen.js src/loader/keyboard.js src/loader/drm.js
 $(patsubst %.cc,$B/%.o,$(PLAYER)): CXXFLAGS += -include src/sb/player_thread.h -DPLAYER_THREADS
 $B/$S/shared/gles/system_gles3.o: CXXFLAGS += -DSbGetGlesInterface=SystemGlesInterface
 $B/$S/shared/pthread/condition_variable_wait.o: CXXFLAGS += -DSbConditionVariableWait=RawConditionVariableWait

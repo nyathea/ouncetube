@@ -17,20 +17,22 @@
 #include "platform.h"
 #include "starboard/common/log.h"
 
-// src/loader/screen.js and keyboard.js, inside the program.
+// src/loader/screen.js, keyboard.js and drm.js, inside the program.
 asm(R"(
 .pushsection .rodata.page_scripts, "a"
-.global screen_js, screen_js_end, keyboard_js, keyboard_js_end
+.global screen_js, screen_js_end, keyboard_js, keyboard_js_end, drm_js, drm_js_end
 screen_js: .incbin "src/loader/screen.js"
 screen_js_end:
 keyboard_js: .incbin "src/loader/keyboard.js"
 keyboard_js_end:
+drm_js: .incbin "src/loader/drm.js"
+drm_js_end:
 .popsection
 )");
-extern "C" const char screen_js[], screen_js_end[], keyboard_js[], keyboard_js_end[];
+extern "C" const char screen_js[], screen_js_end[], keyboard_js[], keyboard_js_end[], drm_js[], drm_js_end[];
 
 namespace {
-constexpr const char* kScripts[] = {"screen.js", "keyboard.js", "tizentube.js"};
+constexpr const char* kScripts[] = {"screen.js", "keyboard.js", "drm.js", "tizentube.js"};
 
 // From the symbols of Cobalt 5.60.2, arm64, sbversion 15, qa.
 constexpr uint8_t kBuildId[] = {0x3c, 0xd6, 0xae, 0x3e, 0xd0, 0x81, 0xdd, 0xa5};
@@ -133,6 +135,7 @@ bool PageScriptExists() {
 void PageScriptInstall(const CobaltImage& image) {
   WriteScript("screen.js", screen_js, screen_js_end);
   WriteScript("keyboard.js", keyboard_js, keyboard_js_end);
+  WriteScript("drm.js", drm_js, drm_js_end);
   if (!PageScriptExists()) return;
   if (memcmp(image.base + kBuildIdOffset, kBuildId, sizeof(kBuildId)) ||
       !Holds(image, kThawEntry, kThaw, &g_thaw) || !Holds(image, kCanLoadEntry, kCanLoad, &g_can_load)) {

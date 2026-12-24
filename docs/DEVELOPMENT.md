@@ -95,6 +95,26 @@ main thread shows the console's keyboard (`src/switch/keyboard.cc`). The text th
 that of the voice goes. If YouTube changes that page, the button may be missing; the rest
 stays. In the test bed, `TYPE=text` is what is typed.
 
+## DRM-only formats
+
+In guest mode YouTube can give the TV client only Widevine formats for ordinary
+videos (an experiment, yt-dlp issue #12563). OunceTube has no Widevine, so
+`src/loader/drm.js`, inside the program like `screen.js`, asks YouTube for each
+video a guest opens also as an Android client (`ANDROID 20.05.46`), which still
+gets clear formats with URLs. The page's own request waits for that for at most
+two seconds. If the page's response has only DRM formats, the clear ones go in
+their place. Without them it tries the other clients, and loads the video again
+when one has them; the page's error shows for a moment then. If `ANDROID` has only
+DRM formats too, the video itself is protected (a movie), and it stops.
+
+With an account signed in it does nothing. Who is watching is in the page's
+storage, `yt.leanback.default::last-identity-used`; no entry means a guest.
+
+Confirmed on the console with a long video, past 2 minutes and after skips up to
+14 minutes in. Marking the page's responses as DRM-only in the test bed does not
+show this: there the player stops with the error `auth`. If YouTube stops accepting
+the clients, update their versions in `src/loader/drm.js`.
+
 ## TizenTube
 
 It runs in the page from `content/web/debug_backend/tizentube.js`; without that file
