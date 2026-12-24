@@ -44,6 +44,25 @@ change("features/adblock.js", "shelve.shelfRenderer.tvhtml5Style = { effects: {}
 change("features/adblock.js", "if (configRead('enableShrinkingThumbnails')) ",
        "if (configRead('enableShrinkingThumbnails') && shelve.shelfRenderer.tvhtml5ShelfRendererType !== 'TVHTML5_SHELF_RENDERER_TYPE_GRID'\n"
        "        && !shelve.shelfRenderer.content?.horizontalListRenderer?.items?.some(item => item.lockupViewModel)) ")
+# The HQ thumbnails were no larger than YouTube's, had black bars that show in
+# search, and are missing for many old videos. All videos for which YouTube
+# sends a small hq720.jpg have it in 1280x720 too.
+change("features/adblock.js", """      const queryArgs = item.tileRenderer ? item.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails[0].url.split('?')[1] : item.lockupViewModel.contentImage.thumbnailViewModel.image.sources[0].url.split('?')[1];
+""", """      const current = item.tileRenderer ? item.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails[0].url : item.lockupViewModel.contentImage.thumbnailViewModel.image.sources[0].url;
+      if (!current.includes('/hq720')) continue;
+""")
+for start in ("item.tileRenderer ? item.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails", ": item.lockupViewModel.contentImage.thumbnailViewModel.image.sources"):
+    change("features/adblock.js", start + """ = [
+        {
+          url: `https://i.ytimg.com/vi/${videoID}/sddefault.jpg${queryArgs ? `?${queryArgs}` : ''}`,
+          width: 640,
+          height: 480
+""", start + """ = [
+        {
+          url: `https://i.ytimg.com/vi/${videoID}/hq720.jpg`,
+          width: 1280,
+          height: 720
+""")
 # The settings drew all of these QR codes before they opened for the first
 # time. Now each is drawn when its page opens.
 change("ui/settings.js", """                if (!qrcodes[option.name]) {
