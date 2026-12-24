@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <atomic>
 #include <mutex>
 #include <string>
@@ -70,6 +71,16 @@ void LogAddress(const char* name, u64 address) {
   } else {
     fprintf(g_log, "  %-4s 0x%lx (loader main at 0x%lx)\n", name, address, reinterpret_cast<u64>(&CobaltMain));
   }
+}
+
+// For bug reports.
+void LogConsole() {
+  const u32 version = hosversionGet();
+  std::string loader;
+  if (const char* info = envGetLoaderInfo()) loader.assign(info, strnlen(info, std::min<u64>(envGetLoaderInfoSize(), 64)));
+  SB_LOG(INFO) << "Firmware " << HOSVER_MAJOR(version) << "." << HOSVER_MINOR(version) << "." << HOSVER_MICRO(version)
+               << ", " << (hosversionIsKaiHEN() ? "kaiHEN" : "not kaiHEN") << ", loader: "
+               << (loader.empty() ? "no name" : loader);
 }
 
 uint32_t ReadController(PadState* pad) {
@@ -356,6 +367,7 @@ int main(int argc, char** argv) {
   // The GPU driver's messages. Its own file, as its writes do not use our lock.
   if (freopen("sdmc:" ROOT "/gpu.log", "w", stderr)) setvbuf(stderr, nullptr, _IOLBF, 0);
   PlatformLog("OunceTube " VERSION ", built with JIT " JIT "\n");
+  LogConsole();
   consoleUpdate(nullptr);
 
   SocketInitConfig sockets = *socketGetDefaultInitConfig();
@@ -375,9 +387,10 @@ int main(int argc, char** argv) {
     svcExitProcess();
   }
 
-  padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+  // Every controller counts, and works as the same one.
+  padConfigureInput(8, HidNpadStyleSet_NpadStandard);
   PadState pad;
-  padInitializeDefault(&pad);
+  padInitializeAny(&pad);
   hidInitializeTouchScreen();
   bool told = false;
   unsigned frame = 0;

@@ -60,6 +60,15 @@
     }
   }
 
+  // For bug reports: the problem above is one of guests.
+  var loggedGuest = null;
+  function logGuest() {
+    var guest = isGuest();
+    if (guest === loggedGuest) return;
+    loggedGuest = guest;
+    console.info('Account: ' + (guest ? 'guest mode' : 'signed in'));
+  }
+
   function hashVideoId() {
     try {
       var hash = location.hash;
@@ -360,6 +369,7 @@
       } catch (e) {}
     }
     if (videoId) {
+      logGuest();
       delete attempts[videoId];
       if (isGuest()) askAhead(videoId);
     }
@@ -471,5 +481,6 @@
   }
 
   var initialVideo = hashVideoId();
+  if (initialVideo) logGuest();
   if (initialVideo && isGuest()) askAhead(initialVideo);
 })();

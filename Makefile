@@ -87,6 +87,7 @@ $B/jit: FORCE
 	@mkdir -p $B
 	@echo $(JIT) | cmp -s - $@ || echo $(JIT) > $@
 $B/src/loader/page_script.o: src/loader/screen.js src/loader/keyboard.js src/loader/drm.js
+$B/src/loader/splash.o: src/loader/offline.js
 $(patsubst %.cc,$B/%.o,$(PLAYER)): CXXFLAGS += -include src/sb/player_thread.h -DPLAYER_THREADS
 $B/$S/shared/gles/system_gles3.o: CXXFLAGS += -DSbGetGlesInterface=SystemGlesInterface
 $B/$S/shared/pthread/condition_variable_wait.o: CXXFLAGS += -DSbConditionVariableWait=RawConditionVariableWait
@@ -174,12 +175,14 @@ zip:
 	python3 -I tools/make_zip.py dist/ouncetube dist/ouncetube-$(VERSION).zip
 $B/root_test: tests/root_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/root_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test $B/microphone_test $B/keyboard_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
+$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test $B/microphone_test $B/keyboard_test $B/platform_error_test $B/splash_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 # With a decoder of its own.
 $B/video_test: tests/video_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o %/linux/video_decoder.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-test: $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
+test: $B/splash_test $B/platform_error_test $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
+	$B/splash_test
+	$B/platform_error_test
 	$B/keyboard_test
 	$B/microphone_test
 	$B/leave_test

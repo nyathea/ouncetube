@@ -93,6 +93,17 @@ main thread shows the console's keyboard (`src/switch/keyboard.cc`). The text th
 that of the voice goes. If YouTube changes that page, the button may be missing; the rest
 stays. In the test bed, `TYPE=text` is what is typed.
 
+## Starting without internet
+
+When YouTube's page does not load, Cobalt asks through `SbSystemRaisePlatformError` what to
+do. `src/sb/platform_error.cc` answers "try again" as soon as the console is online, and
+now and then without that, in case the console is wrong. The splash screen stays meanwhile.
+
+`src/loader/splash.cc` writes a copy of YouTube's splash screen with `src/loader/offline.js`
+in it, which shows the message (after 4 seconds offline, or 15 seconds online without an
+answer). Cobalt does not run our other page scripts there. In the test bed, a run without
+`NET=1` is offline.
+
 ## DRM-only formats
 
 In guest mode YouTube can give the TV client only Widevine formats for ordinary

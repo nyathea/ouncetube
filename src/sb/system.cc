@@ -9,6 +9,7 @@
 #include "platform.h"
 #include "platform_service.h"
 #include "redact.h"
+#include "splash.h"
 #include "starboard/common/configuration_defaults.h"
 #include "starboard/common/log.h"
 #include "starboard/common/string.h"
@@ -20,18 +21,18 @@
 
 namespace {
 const char* RasterizerType() { return "direct-gles"; }
+// Pictures that are ready to draw. Cobalt's own choice is 16 MB for a start in
+// handheld, about a dozen thumbnails, and it stays that when docked.
+int ImageCacheSize() { return 128 << 20; }
 bool EnableJit() { return CodeMemoryEnabled(); }  // Else V8 only interprets.
-
-// The animation that comes with Cobalt, in content/web.
-const char* SplashScreenUrl() { return "file:///cobalt/browser/splash_screen/youtube_splash_screen.html"; }
 
 namespace d = ::starboard::common;
 const CobaltExtensionConfigurationApi kConfiguration = {
     kCobaltExtensionConfigurationName, 3,
     &d::CobaltUserOnExitStrategyDefault, &d::CobaltRenderDirtyRegionOnlyDefault, &d::CobaltEglSwapIntervalDefault,
-    &SplashScreenUrl, &d::CobaltEnableQuicDefault, &d::CobaltSkiaCacheSizeInBytesDefault,
+    &SplashUrl, &d::CobaltEnableQuicDefault, &d::CobaltSkiaCacheSizeInBytesDefault,
     &d::CobaltOffscreenTargetCacheSizeInBytesDefault, &d::CobaltEncodedImageCacheSizeInBytesDefault,
-    &d::CobaltImageCacheSizeInBytesDefault, &d::CobaltLocalTypefaceCacheSizeInBytesDefault,
+    &ImageCacheSize, &d::CobaltLocalTypefaceCacheSizeInBytesDefault,
     &d::CobaltRemoteTypefaceCacheSizeInBytesDefault, &d::CobaltMeshCacheSizeInBytesDefault,
     &d::CobaltSoftwareSurfaceCacheSizeInBytesDefault, &d::CobaltImageCacheCapacityMultiplierWhenPlayingVideoDefault,
     &d::CobaltSkiaGlyphAtlasWidthDefault, &d::CobaltSkiaGlyphAtlasHeightDefault,
