@@ -28,7 +28,32 @@ jobs:
             deps
             build/ffmpeg-switch
           key: deps-${{ hashFiles('tools/deps.sh', 'tools/build-ffmpeg.sh', 'tools/fetch.sh', 'tools/Dockerfile') }}
-      - run: DOCKER=1 ./build.sh
+      # The devkit's server refuses some of GitHub's machines (error 403), so the
+      # image is kept. A change of the Dockerfile makes a new one.
+      - id: image
+        uses: actions/cache/restore@v4
+        with:
+          path: image.tar.zst
+          key: image-${{ hashFiles('tools/Dockerfile') }}
+      - name: Make the image
+        if: steps.image.outputs.cache-hit != 'true'
+        run: |
+          for wait in 30 90 0; do
+            docker build -t ouncetube-build:ci - < tools/Dockerfile && break
+            [ $wait != 0 ] || exit 1
+            echo "Trying again in $wait seconds"; sleep $wait
+          done
+          docker save ouncetube-build:ci | zstd -T0 -q -o image.tar.zst
+      - uses: actions/cache/save@v4
+        if: steps.image.outputs.cache-hit != 'true'
+        with:
+          path: image.tar.zst
+          key: ${{ steps.image.outputs.cache-primary-key }}
+      - name: Load the image
+        if: steps.image.outputs.cache-hit == 'true'
+        run: zstd -dc image.tar.zst | docker load
+      - run: rm image.tar.zst
+      - run: DOCKER=1 IMAGE=ouncetube-build:ci ./build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: ouncetube
