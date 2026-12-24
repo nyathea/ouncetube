@@ -63,6 +63,3 @@ later and TizenTube GPL-3.0-only; `tools/deps.sh` says where from.
 - The WebM project: libvpx, in the test bed only
 - Ouncebrew contributors: for KaiHEN, which makes this all possible
 - Ajay Ramachandran and contributors: SponsorBlock and its data
-
-## Known Issues
-- "This video format is not supported" on videos: YouTube is sending DRM-protected versions, which OunceTube can't play. This seems to be a YouTube A/B experiment that affects some people. try switching to different accounts
