@@ -2,8 +2,8 @@
 # make PLATFORM=switch   the NRO
 PLATFORM ?= switch
 VERSION := $(shell cat VERSION)
-# Whether V8 compiles JavaScript: on or off. The file is for releases; JIT=on overrides it.
-JIT := $(or $(JIT),$(shell cat JIT))
+# Whether V8 compiles JavaScript: on or off.
+JIT := $(or $(JIT),on)
 ifeq ($(filter on off,$(JIT)),)
 $(error JIT must be on or off, not "$(JIT)")
 endif

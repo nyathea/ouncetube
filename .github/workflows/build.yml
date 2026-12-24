@@ -1,5 +1,4 @@
 # Pushing a tag such as v0.13.0 (tools/release.sh does it) publishes a release.
-# Whether it has JIT is in the file JIT, which the same script sets.
 # Other pushes, and runs by hand, only build; the zip is on the run's page.
 name: Build
 on:
@@ -9,10 +8,6 @@ on:
     paths-ignore: ['**.md']
   pull_request:
   workflow_dispatch:
-    inputs:
-      jitless:
-        description: Without JIT
-        type: boolean
 
 permissions:
   contents: read
@@ -20,8 +15,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    outputs:
-      jit: ${{ steps.jit.outputs.jit }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,10 +29,6 @@ jobs:
             build/ffmpeg-switch
           key: deps-${{ hashFiles('tools/deps.sh', 'tools/build-ffmpeg.sh', 'tools/fetch.sh', 'tools/Dockerfile') }}
       - run: DOCKER=1 ./build.sh
-        env:
-          JIT: ${{ inputs.jitless && 'off' || '' }}
-      - id: jit
-        run: echo "jit=$(cat build/switch/jit)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: ouncetube
@@ -60,7 +49,6 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          JIT: ${{ needs.build.outputs.jit }}
         run: |
-          printf '%s\n' "Unpack the zip onto the root of the SD card, over an older version if there is one. Your sign-in stays." "" "JIT is $JIT in this version. To change that, put an empty file named \`jit\` or \`no_jit\` into \`switch/ouncetube\` on the SD card." > notes.md
+          printf '%s\n' "Unpack the zip onto the root of the SD card, over an older version if there is one. Your sign-in stays." > notes.md
           gh release create "$GITHUB_REF_NAME" ouncetube-*.zip --verify-tag --title "OunceTube ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes

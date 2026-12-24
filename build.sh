@@ -1,8 +1,8 @@
 #!/bin/sh
 # Builds everything for the SD card: dist/ouncetube-VERSION.zip. The first time it
 # also downloads what it needs, into deps/. Uses the Switch 2 devkit and npm if they
-# are installed, else Docker. DOCKER=1 always uses Docker. JIT=on or JIT=off overrides
-# the file JIT.
+# are installed, else Docker. DOCKER=1 always uses Docker. JIT=off builds
+# without JIT.
 set -e
 cd "$(dirname "$0")"
 export DEVKITPRO="${DEVKITPRO:-/opt/devkitpro}"

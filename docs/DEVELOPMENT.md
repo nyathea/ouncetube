@@ -10,9 +10,7 @@ copies work too: `RELEASE` (Cobalt, unpacked), `FFMPEG_SOURCE` and `TIZENTUBE`.
 `.github/workflows` then builds and publishes it. Every push to main is built as well,
 and its zip is on the run's page.
 
-A release has JIT unless it is made with `tools/release.sh 0.13.0 --jitless`, which puts
-`off` into the file `JIT`; the next release without it puts `on` there again. For one build,
-use `JIT=off ./build.sh`, `make JIT=off` or the choice in "Run workflow" on GitHub. On the
+JIT is on. For a build without it, use `JIT=off ./build.sh` or `make JIT=off`. On the
 console, an empty file `jit` or `no_jit` in `sdmc:/switch/ouncetube/` overrides the build;
 `no_jit` wins. JIT needs kaiHEN 20261127.1 or newer; without it OunceTube runs without JIT.
 The first line of the log says how it was built.
