@@ -75,5 +75,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          printf '%s\n' "Unpack the zip onto the root of the SD card, over an older version if there is one. Your sign-in stays." > notes.md
+          printf '%s\n' "Unpack the zip onto the root of the SD card, over an older version if there is one. Your sign-in stays." "" \
+            "OunceTube is now only ouncetube.nro and libcobalt.img. The folders content and licenses in switch/ouncetube are from older versions and can be deleted." > notes.md
           gh release create "$GITHUB_REF_NAME" ouncetube-*.zip --verify-tag --title "OunceTube ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes

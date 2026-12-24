@@ -155,7 +155,7 @@ o = sys.argv[1]
 version = json.load(open(o + "/package.json"))["version"]
 script = open(o + "/dist/userScript.js", encoding="utf-8").read()
 open(o + "/tizentube.js", "w", encoding="utf-8").write(f"""// TizenTube {version}, https://github.com/reisxd/TizenTube, GPL-3.0-only (see licenses/).
-// Built by tools/build-tizentube.sh, which also changes parts of it. Delete this file to run without it.
+// Built by tools/build-tizentube.sh, which also changes parts of it.
 (function() {{
   if (location.hostname !== 'www.youtube.com' || location.pathname.indexOf('/tv') !== 0) return;
   // It needs a body, and has to come before the page's scripts.

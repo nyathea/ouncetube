@@ -3,13 +3,14 @@
 # buttons in $KEYS are pressed (see src/linux/keys.cc). $RUN (default "run")
 # names the SD card in build/, so that several can run at the same time. The
 # picture of each second (or $FRAME_MS) in which Cobalt drew goes to build/$RUN-out/frames, as PNG, and the sound to sound.wav next to it.
+# $FILES is a folder to use in place of build/romfs, the files inside the NRO.
 # $MIC is a file for the microphone (see src/linux/media.cc), $TYPE what is typed on
 # the keyboard (see src/linux/keys.cc).
 cd "$(dirname "$0")/.."; T=$1; shift; R=${RUN:-run}; O=build/$R-out
 [ "$NET" ] && N= || N="--network none"
 mkdir -p build/$R $O/frames && rm -f $O/frames/*
-[ -e build/$R/libcobalt.img ] || { ln -s ../run/libcobalt.img build/$R/; ln -s ../run/content build/$R/content; }
-docker run --rm $N -e LD_LIBRARY_PATH=/w/build/mesa/lib -v "$PWD:/w" -e "COBALT_KEYS=$KEYS" -e COBALT_ROOT=/w/build/$R -e COBALT_FRAMES=/w/$O/frames -e COBALT_SOUND=/w/$O/sound.wav \
+[ -e build/$R/libcobalt.img ] || { ln -s ../run/libcobalt.img build/$R/; }
+docker run --rm $N -e LD_LIBRARY_PATH=/w/build/mesa/lib -v "$PWD:/w" -e "COBALT_KEYS=$KEYS" -e COBALT_ROM_FILES=/w/${FILES:-build/romfs} -e COBALT_ROOT=/w/build/$R -e COBALT_FRAMES=/w/$O/frames -e COBALT_SOUND=/w/$O/sound.wav \
   ${FRAME_MS:+-e COBALT_FRAME_MS=$FRAME_MS} ${SIZES:+-e COBALT_SIZES=$SIZES} ${BIG:+-e COBALT_4K=$BIG} ${H264:+-e COBALT_H264=1} ${AAC:+-e COBALT_AAC=1} ${MIC:+-e COBALT_MICROPHONE=/w/$MIC} ${TYPE+-e "COBALT_KEYBOARD=$TYPE"} ${RELEASE:+-e COBALT_RELEASE=1} ouncevk:latest timeout -s KILL "$T" /w/build/linux/cobalt "$@" 2>&1
 echo "exit $?"
 for f in $O/frames/*.ppm; do [ -f "$f" ] && sips -s format png "$f" --out "${f%.ppm}.png" >/dev/null && rm "$f"; done

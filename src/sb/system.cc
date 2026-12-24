@@ -9,7 +9,6 @@
 #include "platform.h"
 #include "platform_service.h"
 #include "redact.h"
-#include "splash.h"
 #include "starboard/common/configuration_defaults.h"
 #include "starboard/common/log.h"
 #include "starboard/common/string.h"
@@ -24,6 +23,8 @@ const char* RasterizerType() { return "direct-gles"; }
 // Pictures that are ready to draw. Cobalt's own choice is 16 MB for a start in
 // handheld, about a dozen thumbnails, and it stays that when docked.
 int ImageCacheSize() { return 128 << 20; }
+// YouTube's own, with src/loader/offline.js, in content/web.
+const char* SplashUrl() { return "file:///cobalt/browser/splash_screen/ouncetube_splash_screen.html"; }
 bool EnableJit() { return CodeMemoryEnabled(); }  // Else V8 only interprets.
 
 namespace d = ::starboard::common;
@@ -65,7 +66,7 @@ bool SbSystemGetPath(SbSystemPathId id, char* out, int size) {
   std::string path = PlatformRoot();
   bool create = true;
   switch (id) {
-    case kSbSystemPathContentDirectory: path += "/content"; create = false; break;
+    case kSbSystemPathContentDirectory: path = ROM_FILES "/content"; create = false; break;
     case kSbSystemPathCacheDirectory: path += "/cache"; break;
     case kSbSystemPathDebugOutputDirectory: path += "/log"; break;
     case kSbSystemPathTempDirectory: path += "/tmp"; break;

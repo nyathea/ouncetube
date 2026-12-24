@@ -14,7 +14,6 @@
 #include "page_script.h"
 #include "platform.h"
 #include "render_size.h"
-#include "splash.h"
 #include "starboard/common/log.h"
 #include "starboard/event.h"
 #include "starboard/system.h"
@@ -71,7 +70,6 @@ int CobaltMain(int argc, char** argv) {
   for (char* argument : arguments) all.push_back(argument);
   if (!PlatformInitialize()) return 1;
   ForgetStoredSplashScreen();
-  SplashInstall();
   const bool jit = CodeMemoryStart();
   SB_LOG(INFO) << "JIT: " << (jit ? "on" : "off");
   // A block of code is not there while it changes. V8's helper threads for

@@ -8,7 +8,6 @@
 #include "page_script.h"
 
 #include <stdint.h>
-#include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
 
@@ -16,20 +15,6 @@
 
 #include "platform.h"
 #include "starboard/common/log.h"
-
-// src/loader/screen.js, keyboard.js and drm.js, inside the program.
-asm(R"(
-.pushsection .rodata.page_scripts, "a"
-.global screen_js, screen_js_end, keyboard_js, keyboard_js_end, drm_js, drm_js_end
-screen_js: .incbin "src/loader/screen.js"
-screen_js_end:
-keyboard_js: .incbin "src/loader/keyboard.js"
-keyboard_js_end:
-drm_js: .incbin "src/loader/drm.js"
-drm_js_end:
-.popsection
-)");
-extern "C" const char screen_js[], screen_js_end[], keyboard_js[], keyboard_js_end[], drm_js[], drm_js_end[];
 
 namespace {
 constexpr const char* kScripts[] = {"screen.js", "keyboard.js", "drm.js", "tizentube.js"};
@@ -70,25 +55,11 @@ void (*g_thaw)(void* agent, void* state);
 bool (*g_run_script_file)(void* runner, const String& name);
 bool (*g_can_load)(const void* policy, int type, const String& url, bool redirected);
 
-std::string Path(const char* script) { return std::string(PlatformRoot()) + "/content/web/debug_backend/" + script; }
-
+// Someone who does not want TizenTube puts this file next to libcobalt.img.
 bool Exists(const char* script) {
   struct stat info;
-  return !stat(Path(script).c_str(), &info);
-}
-
-// Cobalt runs only files, so those in the program go to the SD card.
-void WriteScript(const char* name, const char* begin, const char* end) {
-  const std::string script(begin, end), path = Path(name);
-  std::string old(script.size() + 1, 0);
-  if (FILE* file = fopen(path.c_str(), "rb")) {
-    old.resize(fread(&old[0], 1, old.size(), file));
-    fclose(file);
-    if (old == script) return;
-  }
-  FILE* file = fopen(path.c_str(), "wb");
-  const bool written = file && fwrite(script.data(), 1, script.size(), file) == script.size();
-  if ((file && fclose(file)) || !written) SB_LOG(ERROR) << "Page script: cannot write " << name;
+  if (!strcmp(script, "tizentube.js") && !stat((std::string(PlatformRoot()) + "/no_tizentube").c_str(), &info)) return false;
+  return !stat((std::string(ROM_FILES "/content/web/debug_backend/") + script).c_str(), &info);
 }
 
 void Thaw(void* agent, void* state) {
@@ -133,9 +104,6 @@ bool PageScriptExists() {
 }
 
 void PageScriptInstall(const CobaltImage& image) {
-  WriteScript("screen.js", screen_js, screen_js_end);
-  WriteScript("keyboard.js", keyboard_js, keyboard_js_end);
-  WriteScript("drm.js", drm_js, drm_js_end);
   if (!PageScriptExists()) return;
   if (memcmp(image.base + kBuildIdOffset, kBuildId, sizeof(kBuildId)) ||
       !Holds(image, kThawEntry, kThaw, &g_thaw) || !Holds(image, kCanLoadEntry, kCanLoad, &g_can_load)) {

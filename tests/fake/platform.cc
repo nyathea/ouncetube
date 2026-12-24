@@ -6,6 +6,7 @@
 #include "starboard/event.h"
 void PlatformLog(const char* text) { fputs(text, stderr); }
 const char* PlatformRoot() { return "/tmp"; }
+const char* PlatformRomFiles() { return "/tmp/rom"; }
 void PlatformThreadStarted(int) {}
 void PlatformThreadEnd() {
   for (;;) syscall(SYS_exit, 0);

@@ -53,6 +53,10 @@ const char* PlatformRoot() {
   const char* root = getenv("COBALT_ROOT");
   return root ? root : "/cobalt";
 }
+const char* PlatformRomFiles() {
+  const char* files = getenv("COBALT_ROM_FILES");
+  return files ? files : "/romfs";
+}
 void PlatformLog(const char* text) {
   if (write(2, text, strlen(text)) < 0) return;
 }

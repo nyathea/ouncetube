@@ -188,6 +188,7 @@ void PlatformLog(const char* text) {
 }
 
 const char* PlatformRoot() { return g_root.c_str(); }
+const char* PlatformRomFiles() { return "romfs:"; }
 
 bool PlatformInitialize() {
   // Next to the NRO first, wherever that is. Cobalt needs paths that start
@@ -202,6 +203,11 @@ bool PlatformInitialize() {
   }
   for (const char* other : {ROOT, ROOT "/ouncetube", "/switch", OLD_ROOT})
     if (directories.empty() || directories[0] != other) directories.push_back(other);
+  const Result rc = romfsMountSelf("romfs");
+  if (R_FAILED(rc)) {
+    SB_LOG(ERROR) << "Cannot read the files inside ouncetube.nro. Copy it again: " << 2000 + R_MODULE(rc) << "-" << R_DESCRIPTION(rc);
+    return false;
+  }
   const std::string root = FindRoot(directories);
   if (root.empty()) return false;
   g_root = root;
@@ -349,6 +355,7 @@ extern "C" void __wrap___nx_win_exit(void) {  // The last step that could hang.
   // again for writing.
   fclose(stderr);
   for (int file = 3; file < 1024; ++file) close(file);
+  romfsUnmount("romfs");
   socketExit();
   nifmExit();
   _exit(0);  // Without the destructors of globals, as Cobalt's are not run either.

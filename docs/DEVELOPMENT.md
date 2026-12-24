@@ -4,6 +4,14 @@
 NRO, in `build/switch/`. `tools/deps.sh` pins what is downloaded to `deps/`; other
 copies work too: `RELEASE` (Cobalt, unpacked), `FFMPEG_SOURCE` and `TIZENTUBE`.
 
+## Files inside the NRO
+
+Cobalt's `content` (fonts, certificates, splash screen), our page scripts, TizenTube and the
+licenses are in the NRO, as its RomFS. The Makefile collects them in `build/romfs`. Cobalt
+wants paths that start with a slash, so it knows them as `/romfs/...`, and
+`src/sb/rom_files.cc` sends those to `romfs:/...`. Nothing can write there. Only
+`libcobalt.img` is a file of its own.
+
 ## Releases
 
 `tools/release.sh 0.13.0` sets the version, commits, tags and pushes. The workflow in
@@ -16,7 +24,7 @@ console, an empty file `jit` or `no_jit` in `sdmc:/switch/ouncetube/` overrides 
 The first line of the log says how it was built.
 
 TizenTube is GPL-3.0 and FFmpeg's decoder LGPL-2.1, so
-who shares a build must also offer their source: `licenses/SOURCES.txt` in the package
+who shares a build must also offer their source: `licenses/SOURCES.txt` in the NRO
 says where it is.
 
 ## Test bed
@@ -29,13 +37,14 @@ image named `ouncevk:latest`, from `switch2/toolchain/Dockerfile` of
 - `tools/build-dev.sh` builds the NRO and the test bed.
 - `tools/test.sh` runs the tests.
 - `tools/run-linux.sh 20` runs Cobalt for 20 seconds. Pictures and sound go to
-  `build/run-out`. `build/run` is its SD card: put `libcobalt.img` and `content` from
-  `dist/ouncetube` there.
+  `build/run-out`. `build/run` is its SD card: put `libcobalt.img` from
+  `dist/ouncetube` there. The files inside the NRO come from `build/romfs`.
 
 | Setting | Does |
 | --- | --- |
 | `NET=1` | Gives it network |
 | `RUN=name` | Uses another SD card, so that several can run at once |
+| `FILES=folder` | Uses that in place of `build/romfs` |
 | `H264=1`, `AAC=1` | Allows only that video or sound format |
 | `SIZES=0:3840x2160,8:1920x1080` | Changes the size of the screen: second, size |
 | `FRAME_MS=200` | Saves pictures more often than each second |
@@ -67,8 +76,7 @@ HOME Menu comes instead. kaiHEN writes what a program left behind to
 
 ## Undocking
 
-`src/loader/screen.js` is inside the program, which writes it to
-`content/web/debug_backend/` and runs it in the page. When the screen gets smaller it changes
+`src/loader/screen.js` is in the NRO's `content/web/debug_backend/` and runs in the page. When the screen gets smaller it changes
 a playing video above 1080p to 1080p, and takes the larger sizes out of the quality menu;
 docked again, both come back.
 
@@ -87,7 +95,7 @@ test bed, `MIC=file` is what the microphone hears.
 
 ## Keyboard for comments
 
-`src/loader/keyboard.js`, inside the program like `screen.js`, adds "Use on-screen keyboard"
+`src/loader/keyboard.js`, in the NRO like `screen.js`, adds "Use on-screen keyboard"
 to YouTube's page for a new comment and for changing one, where the old text is there already. It asks a service of ours (`src/sb/keyboard.cc`), and the
 main thread shows the console's keyboard (`src/switch/keyboard.cc`). The text then goes where
 that of the voice goes. If YouTube changes that page, the button may be missing; the rest
@@ -99,7 +107,7 @@ When YouTube's page does not load, Cobalt asks through `SbSystemRaisePlatformErr
 do. `src/sb/platform_error.cc` answers "try again" as soon as the console is online, and
 now and then without that, in case the console is wrong. The splash screen stays meanwhile.
 
-`src/loader/splash.cc` writes a copy of YouTube's splash screen with `src/loader/offline.js`
+`tools/make_splash.py` makes a copy of YouTube's splash screen with `src/loader/offline.js`
 in it, which shows the message (after 4 seconds offline, or 15 seconds online without an
 answer). Cobalt does not run our other page scripts there. In the test bed, a run without
 `NET=1` is offline.
@@ -108,7 +116,7 @@ answer). Cobalt does not run our other page scripts there. In the test bed, a ru
 
 In guest mode YouTube can give the TV client only Widevine formats for ordinary
 videos (an experiment, yt-dlp issue #12563). OunceTube has no Widevine, so
-`src/loader/drm.js`, inside the program like `screen.js`, asks YouTube for each
+`src/loader/drm.js`, in the NRO like `screen.js`, asks YouTube for each
 video a guest opens also as an Android client (`ANDROID 20.05.46`), which still
 gets clear formats with URLs. The page's own request waits for that for at most
 two seconds. If the page's response has only DRM formats, the clear ones go in
@@ -126,8 +134,8 @@ the clients, update their versions in `src/loader/drm.js`.
 
 ## TizenTube
 
-It runs in the page from `content/web/debug_backend/tizentube.js`; without that file
-nothing of it is active. `src/loader/page_script.cc` starts it, and lets it reach
+It runs in the page from the NRO's `content/web/debug_backend/tizentube.js`. With a file
+`no_tizentube` in `sdmc:/switch/ouncetube/` nothing of it is active. `src/loader/page_script.cc` starts it, and lets it reach
 SponsorBlock's servers, which the page's policy refuses. The addresses there are for
 Cobalt 5.60.2 only; with another build OunceTube runs without it.
 

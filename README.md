@@ -23,6 +23,10 @@ Unpack the zip from [Releases](https://github.com/nyathea/ouncetube/releases) on
 root of the SD card, then start OunceTube from the homebrew menu. To update, do the
 same again. The sign-in stays.
 
+It is two files in `switch/ouncetube`: `ouncetube.nro` and `libcobalt.img`. The folders
+`content` and `licenses` there are from 0.14.1 and before, and can be deleted. To run
+without TizenTube, put an empty file `no_tizentube` next to them.
+
 Press + to close it and go back to the homebrew menu.
 
 The touch screen works for taps: on videos, buttons and a video's progress bar.
@@ -51,7 +55,8 @@ License, version 3 only (`LICENSE`), without any warranty.
 
 What is in `third_party` keeps its own licenses, which are there with it: Cobalt's
 Starboard, Opus and libvpx (BSD), and the fonts (`LICENSES.txt`). FFmpeg is LGPL 2.1 or
-later and TizenTube GPL-3.0-only; `tools/deps.sh` says where from.
+later and TizenTube GPL-3.0-only; `tools/deps.sh` says where from. The NRO has all of
+these texts inside, in `licenses`.
 
 ## Credits
 

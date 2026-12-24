@@ -80,14 +80,15 @@ DEFINES := -DSB_API_VERSION=15 -DSTARBOARD -DSTARBOARD_IMPLEMENTATION -DCOBALT_B
 CXXFLAGS := -std=gnu++17 -O2 -g -fsigned-char -include time.h -MMD -MP $(FLAGS) $(DEFINES) -I$(SB) -I. -Isrc/loader -Isrc/sb
 $B/src/%.o: CXXFLAGS += -Wall
 $B/src/switch/platform.o: CXXFLAGS += -DVERSION='"$(VERSION)"'
-$B/src/switch/platform.o: VERSION
+$B/src/switch/platform.o $B/ouncetube.nacp: build/version
+build/version: FORCE
+	@mkdir -p build
+	@echo $(VERSION) | cmp -s - $@ || echo $(VERSION) > $@
 $B/src/switch/platform.o $B/src/switch/code_memory.o: CXXFLAGS += -DJIT='"$(JIT)"'
 $B/src/switch/platform.o $B/src/switch/code_memory.o: $B/jit
 $B/jit: FORCE
 	@mkdir -p $B
 	@echo $(JIT) | cmp -s - $@ || echo $(JIT) > $@
-$B/src/loader/page_script.o: src/loader/screen.js src/loader/keyboard.js src/loader/drm.js
-$B/src/loader/splash.o: src/loader/offline.js
 $(patsubst %.cc,$B/%.o,$(PLAYER)): CXXFLAGS += -include src/sb/player_thread.h -DPLAYER_THREADS
 $B/$S/shared/gles/system_gles3.o: CXXFLAGS += -DSbGetGlesInterface=SystemGlesInterface
 $B/$S/shared/pthread/condition_variable_wait.o: CXXFLAGS += -DSbConditionVariableWait=RawConditionVariableWait
@@ -115,16 +116,18 @@ $B/%.o: %.c Makefile
 # From tools/build-ffmpeg.sh. After -lm's users, before the platform's libraries.
 FFMPEG := build/ffmpeg-$(PLATFORM)/out
 LIBS := -L$(FFMPEG)/lib -lavcodec -lavutil $(LIBS) -lm
+# For src/sb/rom_files.cc.
+LIBS += -Wl,--wrap=open -Wl,--wrap=stat -Wl,--wrap=opendir
 $B/src/sb/aac_decoder.o: CXXFLAGS += -isystem $(FFMPEG)/include
 $B/libstubs.a: $(STUB_OBJECTS)
 	@rm -f $@
 	@$(or $(AR),ar) rcs $@ $^
 $B/cobalt $B/ouncetube.elf: $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $(OBJECTS) $B/libstubs.a $(LIBS) -o $@
-$B/ouncetube.nacp: Makefile VERSION
+$B/ouncetube.nacp: Makefile
 	nacptool --create "OunceTube" "nyathea, The Cobalt Authors, reisxd (TizenTube) and contributors" $(VERSION) $@
-$B/ouncetube.nro: $B/ouncetube.elf $B/ouncetube.nacp assets/icon.jpg
-	elf2nro $< $@ --nacp=$B/ouncetube.nacp --icon=assets/icon.jpg
+$B/ouncetube.nro: $B/ouncetube.elf $B/ouncetube.nacp assets/icon.jpg build/romfs.done
+	elf2nro $< $@ --nacp=$B/ouncetube.nacp --icon=assets/icon.jpg --romfsdir=build/romfs
 clean:
 	rm -rf $B
 .PHONY: all clean dist test zip FORCE
@@ -137,7 +140,7 @@ $B/memory_test: tests/memory_test.cc src/switch/memory.cc $(filter-out %/loader/
 		$(filter-out %/loader/main.o %/linux/platform.o %/linux/memory.o %/common/log.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 $B/waiter_test: tests/waiter_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/waiter_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-# Everything for the SD card. RELEASE is the unpacked official build.
+# The files inside the NRO. RELEASE is the unpacked official build.
 RELEASE ?= deps/cobalt
 # The "standard" set of Cobalt's build.
 FONTS := sans-serif=4 serif=3 fcc-captions=2 fallback-lang-non-cjk=2 \
@@ -145,29 +148,39 @@ FONTS := sans-serif=4 serif=3 fcc-captions=2 fallback-lang-non-cjk=2 \
 # Cobalt goes through these two for each new symbol. Unpacking them each time
 # took half a second on a computer, and longer on the console.
 UNPACKED := NotoSansCJK-Regular NotoColorEmoji
-# Runs in each page. Built on this computer, not in the container.
+# Run in each page. tizentube.js is built on this computer, not in the container.
+PAGE_SCRIPTS := src/loader/screen.js src/loader/keyboard.js src/loader/drm.js build/tizentube/tizentube.js
 build/tizentube/tizentube.js: tools/build-tizentube.sh src/tizentube/qrImage.js src/tizentube/deArrow.js
 	tools/build-tizentube.sh
-dist: $(GOAL) build/tizentube/tizentube.js
+R := build/romfs
+SPLASH := content/web/cobalt/browser/splash_screen
+build/romfs.done: Makefile build/version $(PAGE_SCRIPTS) src/loader/offline.js tools/make_splash.py tools/make_sources.py tools/unpack_font.js tools/deps.sh
+	rm -rf $R
+	mkdir -p $R/licenses
+	cp -Rf $(RELEASE)/content $R/
+	chmod -R u+w $R
+	rm -rf $R/content/web/debug_remote
+	find $R -name .DS_Store -delete
+	cp $$(PYTHONDONTWRITEBYTECODE=1 python3 $S/content/fonts/scripts/filter_fonts.py -i $S/content/fonts/config/common/fonts.xml \
+		-o build/fonts.xml -f $S/content/fonts/font_files $(FONTS) | tr ' ' '\n' | grep -v $(UNPACKED:%=-e /%.woff2)) $R/content/fonts/
+	node tools/unpack_font.js $S/content/fonts/font_files/NotoSansCJK-Regular.woff2 $R/content/fonts/NotoSansCJK-Regular.ttc
+	node tools/unpack_font.js $S/content/fonts/font_files/NotoColorEmoji.woff2 $R/content/fonts/NotoColorEmoji.ttf
+	sed 's/NotoSansCJK-Regular.woff2/NotoSansCJK-Regular.ttc/; s/NotoColorEmoji.woff2/NotoColorEmoji.ttf/' build/fonts.xml > $R/content/fonts/fonts.xml
+	cp $(PAGE_SCRIPTS) $R/content/web/debug_backend/
+	python3 -I tools/make_splash.py $R/$(SPLASH)/youtube_splash_screen.html src/loader/offline.js > $R/$(SPLASH)/ouncetube_splash_screen.html
+	cp LICENSE $R/licenses/OunceTube.txt
+	cp build/tizentube/LICENSE $R/licenses/TizenTube.txt
+	cp $(SB)/LICENSE $R/licenses/Cobalt.txt
+	cp $S/content/fonts/LICENSES.txt $R/licenses/Fonts.txt
+	cp third_party/opus/src/COPYING $R/licenses/Opus.txt
+	cp $(or $(FFMPEG_SOURCE),deps/FFmpeg)/COPYING.LGPLv2.1 $R/licenses/FFmpeg.txt
+	python3 -I tools/make_sources.py $(VERSION) > $R/licenses/SOURCES.txt
+	touch $@
+# Everything for the SD card.
+dist: $(GOAL)
 	mkdir -p dist/ouncetube
 	python3 -I tools/make_image.py $(RELEASE)/lib/libcobalt.so dist/ouncetube/libcobalt.img
-	cp -Rf $(RELEASE)/content dist/ouncetube/
-	chmod -R u+w dist/ouncetube
-	cp $$(PYTHONDONTWRITEBYTECODE=1 python3 $S/content/fonts/scripts/filter_fonts.py -i $S/content/fonts/config/common/fonts.xml \
-		-o build/fonts.xml -f $S/content/fonts/font_files $(FONTS) | tr ' ' '\n' | grep -v $(UNPACKED:%=-e /%.woff2)) dist/ouncetube/content/fonts/
-	node tools/unpack_font.js $S/content/fonts/font_files/NotoSansCJK-Regular.woff2 dist/ouncetube/content/fonts/NotoSansCJK-Regular.ttc
-	node tools/unpack_font.js $S/content/fonts/font_files/NotoColorEmoji.woff2 dist/ouncetube/content/fonts/NotoColorEmoji.ttf
-	sed 's/NotoSansCJK-Regular.woff2/NotoSansCJK-Regular.ttc/; s/NotoColorEmoji.woff2/NotoColorEmoji.ttf/' build/fonts.xml > dist/ouncetube/content/fonts/fonts.xml
 	cp $(GOAL) dist/ouncetube/
-	cp build/tizentube/tizentube.js dist/ouncetube/content/web/debug_backend/
-	mkdir -p dist/ouncetube/licenses
-	cp LICENSE dist/ouncetube/licenses/OunceTube.txt
-	cp build/tizentube/LICENSE dist/ouncetube/licenses/TizenTube.txt
-	cp $(SB)/LICENSE dist/ouncetube/licenses/Cobalt.txt
-	cp $S/content/fonts/LICENSES.txt dist/ouncetube/licenses/Fonts.txt
-	cp third_party/opus/src/COPYING dist/ouncetube/licenses/Opus.txt
-	cp $(or $(FFMPEG_SOURCE),deps/FFmpeg)/COPYING.LGPLv2.1 dist/ouncetube/licenses/FFmpeg.txt
-	python3 -I tools/make_sources.py $(VERSION) > dist/ouncetube/licenses/SOURCES.txt
 # The same, from nothing, to unpack onto the SD card.
 zip:
 	rm -rf dist/ouncetube
@@ -175,13 +188,13 @@ zip:
 	python3 -I tools/make_zip.py dist/ouncetube dist/ouncetube-$(VERSION).zip
 $B/root_test: tests/root_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/root_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test $B/microphone_test $B/keyboard_test $B/platform_error_test $B/splash_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
+$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test $B/microphone_test $B/keyboard_test $B/platform_error_test $B/rom_files_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 # With a decoder of its own.
 $B/video_test: tests/video_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o %/linux/video_decoder.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-test: $B/splash_test $B/platform_error_test $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
-	$B/splash_test
+test: $B/rom_files_test $B/platform_error_test $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
+	$B/rom_files_test
 	$B/platform_error_test
 	$B/keyboard_test
 	$B/microphone_test

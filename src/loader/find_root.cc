@@ -17,8 +17,6 @@ std::string FindRoot(const std::vector<std::string>& directories) {
       continue;
     }
     SB_LOG(INFO) << "Found " << path << ", " << info.st_size << " bytes";
-    if (stat((directory + "/content/ssl/certs").c_str(), &info))
-      SB_LOG(ERROR) << "The content folder is missing or not complete: " << strerror(errno);
     return directory;
   }
   for (const std::string& directory : directories) {
@@ -32,7 +30,7 @@ std::string FindRoot(const std::vector<std::string>& directories) {
     }
     closedir(dir);
   }
-  SB_LOG(ERROR) << "libcobalt.img is not on the SD card. Copy the whole ouncetube folder.";
+  SB_LOG(ERROR) << "libcobalt.img is not on the SD card. Put it next to ouncetube.nro.";
   return "";
 }
 

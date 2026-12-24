@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include "find_root.h"
 int main() {
-  if (system("rm -rf /tmp/r && mkdir -p /tmp/r/a /tmp/r/b/content/ssl/certs && touch /tmp/r/a/x.nro /tmp/r/b/libcobalt.img")) return 1;
+  if (system("rm -rf /tmp/r && mkdir -p /tmp/r/a /tmp/r/b && touch /tmp/r/a/x.nro /tmp/r/b/libcobalt.img")) return 1;
   if (FindRoot({"/tmp/r/a", "/tmp/r/none", "/tmp/r/b"}) != "/tmp/r/b" || FindRoot({"/tmp/r/a"}) != "") { puts("FAILED root"); return 1; }
   // What is saved moves once, and never over something newer.
   if (system("cd /tmp/r && mkdir -p a/storage a/cache b/cache && echo old > a/storage/x && echo old > a/cache/x && echo new > b/cache/x")) return 1;
