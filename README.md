@@ -13,6 +13,8 @@ A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's officia
   live streams.
 - Voice search with the console's microphone: the button next to the search bar. YouTube asks
   first, as it gets the recording.
+- "Use on-screen keyboard" for a comment, next to YouTube's phone and voice: it opens the
+  console's own keyboard.
 - TizenTube: ad blocking, SponsorBlock, playback speed and more.
 
 ## Installing

@@ -1,6 +1,8 @@
 // The test bed's controller. $COBALT_KEYS is a list of second:button or
 // second:button/milliseconds, for example "8:A,10.5:Down/2000". "8:900x500" taps
 // the screen, as if it had 1920x1080 pixels.
+// $COBALT_KEYBOARD is what is typed each time the keyboard opens, after what is
+// there already; an empty one cancels.
 #include "keys.h"
 
 #include <stdio.h>
@@ -14,7 +16,10 @@
 #include <vector>
 
 #include "input.h"
+#include "keyboard.h"
 #include "starboard/common/log.h"
+
+bool PlatformKeyboardAvailable() { return getenv("COBALT_KEYBOARD"); }
 
 void StartKeys() {
   struct Press { double start, end; uint32_t button; float x, y; };
@@ -51,6 +56,12 @@ void StartKeys() {
         p.start = 1e9;  // Once.
       }
       InputUpdate(held);
+      std::string text;
+      if (!KeyboardWanted(&text)) continue;
+      const std::string more = PlatformKeyboardAvailable() ? getenv("COBALT_KEYBOARD") : "";
+      SB_LOG(INFO) << "Keyboard: open with " << text.size() << " bytes";
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+      KeyboardClosed(more.empty() ? nullptr : (text + more).c_str());
     }
   }).detach();
 }

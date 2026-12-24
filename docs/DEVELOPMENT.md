@@ -86,6 +86,14 @@ the sound itself, 16 kHz, while it listens. `src/switch/microphone.cc` reads it 
 `audin`, where the built-in one of a Switch 2 is "BuiltInHeadset"; the log lists the console's microphones and how loud each recording was. In the
 test bed, `MIC=file` is what the microphone hears.
 
+## Keyboard for comments
+
+`src/loader/keyboard.js`, inside the program like `screen.js`, adds "Use on-screen keyboard"
+to YouTube's page for a new comment and for changing one, where the old text is there already. It asks a service of ours (`src/sb/keyboard.cc`), and the
+main thread shows the console's keyboard (`src/switch/keyboard.cc`). The text then goes where
+that of the voice goes. If YouTube changes that page, the button may be missing; the rest
+stays. In the test bed, `TYPE=text` is what is typed.
+
 ## TizenTube
 
 It runs in the page from `content/web/debug_backend/tizentube.js`; without that file

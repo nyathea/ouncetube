@@ -18,9 +18,11 @@
 #include "find_root.h"
 #include "image.h"
 #include "input.h"
+#include "keyboard.h"
 #include "leave.h"
 #include "memory.h"
 #include "platform_media.h"
+#include "show_keyboard.h"
 #include "starboard/common/log.h"
 #include "starboard/thread.h"
 
@@ -93,7 +95,8 @@ uint32_t ReadController(PadState* pad) {
   return held | stick;
 }
 
-void ReadTouch() {
+// `ignore` stays true until no finger is left.
+void ReadTouch(bool* ignore) {
   static InputTapState taps;
   HidTouchScreenState state{};
   InputFinger fingers[16];
@@ -101,6 +104,8 @@ void ReadTouch() {
   if (hidGetTouchScreenStates(&state, 1))
     for (; count < state.count && count < 16; ++count)
       fingers[count] = {state.touches[count].finger_id, state.touches[count].x, state.touches[count].y};
+  if (!count) *ignore = false;
+  if (*ignore) return;
   float x, y;
   if (taps.Update(fingers, count, &x, &y)) InputTap(x, y);
 }
@@ -382,6 +387,9 @@ int main(int argc, char** argv) {
   constexpr size_t kShownText = 2400;  // Less than the screen holds.
   bool shown = false;
   std::string unshown;
+  // What closed the keyboard is not for the page, and + would close the app.
+  uint32_t ignored_buttons = 0;
+  bool ignore_touch = false;
   while (appletMainLoop()) {
     if (g_finished && !told) {
       PlatformLog("\nFinished. Press + to go back.\n");
@@ -399,8 +407,17 @@ int main(int argc, char** argv) {
     }
     if (g_display == kGiven) {
       if (g_finished) Leave(thread);  // The user chose to exit.
-      InputUpdate(ReadController(&pad));
-      ReadTouch();
+      std::string typed;
+      if (KeyboardWanted(&typed)) {
+        InputUpdate(0);
+        ShowKeyboard(typed);
+        ignored_buttons = ~0u;
+        ignore_touch = true;
+      }
+      const uint32_t held = ReadController(&pad);
+      ignored_buttons &= held;
+      InputUpdate(held & ~ignored_buttons);
+      ReadTouch(&ignore_touch);
       int width, height;
       if (SbWindowIsValid(CurrentWindow()) && ScreenSize(&width, &height)) WindowResized(width, height);
       svcSleepThread(16'000'000);
