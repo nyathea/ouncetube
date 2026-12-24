@@ -1,15 +1,15 @@
 #!/bin/sh
-# Publishes a version: tools/release.sh 0.13.0, or tools/release.sh 0.13.0 --jit
-# to have V8 compile JavaScript (faster, but newer and less tested) in it.
+# Publishes a version: tools/release.sh 0.13.0, or tools/release.sh 0.13.0 --jitless
+# if V8 should not compile JavaScript (slower) in it.
 # Sets the version, commits, tags and pushes; GitHub then builds and publishes it.
 set -e
 cd "$(dirname "$0")/.."; V=$1
 fail() { echo "$1" >&2; exit 1; }
-echo "$V" | grep -qE '^[0-9]+\.[0-9]+(\.[0-9]+)?$' && [ $# -le 2 ] || fail "Usage: tools/release.sh 0.13.0 [--jit | --no-jit]"
+echo "$V" | grep -qE '^[0-9]+\.[0-9]+(\.[0-9]+)?$' && [ $# -le 2 ] || fail "Usage: tools/release.sh 0.13.0 [--jitless]"
 case "$2" in
-  --jit) JIT=on ;;
-  --no-jit | "") JIT=off ;;
-  *) fail "Not an option: $2. There are --jit and --no-jit." ;;
+  "") JIT=on ;;
+  --jitless) JIT=off ;;
+  *) fail "Not an option: $2. There is only --jitless." ;;
 esac
 [ -z "$(git status --porcelain)" ] || fail "Commit your changes first."
 [ "$(git branch --show-current)" = main ] || fail "Not on the main branch."

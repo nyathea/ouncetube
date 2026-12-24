@@ -10,10 +10,9 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      jit:
-        description: JIT
-        type: choice
-        options: [as in the file JIT, 'on', 'off']
+      jitless:
+        description: Without JIT
+        type: boolean
 
 permissions:
   contents: read
@@ -38,7 +37,7 @@ jobs:
           key: deps-${{ hashFiles('tools/deps.sh', 'tools/build-ffmpeg.sh', 'tools/fetch.sh', 'tools/Dockerfile') }}
       - run: DOCKER=1 ./build.sh
         env:
-          JIT: ${{ contains(fromJSON('["on", "off"]'), inputs.jit) && inputs.jit || '' }}
+          JIT: ${{ inputs.jitless && 'off' || '' }}
       - id: jit
         run: echo "jit=$(cat build/switch/jit)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
