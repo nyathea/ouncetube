@@ -131,6 +131,16 @@ nothing of it is active. `src/loader/page_script.cc` starts it, and lets it reac
 SponsorBlock's servers, which the page's policy refuses. The addresses there are for
 Cobalt 5.60.2 only; with another build OunceTube runs without it.
 
+`tools/build-tizentube.sh` changes parts of it. DeArrow is ours, `src/tizentube/deArrow.js`,
+as TizenTube's skips every video. It is off until someone turns it on in the settings
+(`deArrow`; TizenTube's `enableDeArrow` is stored as on for people who never saw it work).
+It hides a title or thumbnail until its answer is there, for at most 2.5 seconds, and never
+changes one that YouTube's tile already shows on the screen. Cobalt gives a `background-image`
+with a gradient back without `linear-gradient(...)`, and does not take that as a value.
+It asks only for the tiles near the screen and the start of the first rows, 8 at a time, and
+sends the first 4 characters of the ID's hash, which fit many videos. Thumbnails have a
+setting of their own, as their server needs the video's ID.
+
 ## Files
 
 | Path | Contents |

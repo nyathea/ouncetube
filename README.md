@@ -15,7 +15,7 @@ A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's officia
   first, as it gets the recording.
 - "Use on-screen keyboard" for a comment, next to YouTube's phone and voice: it opens the
   console's own keyboard.
-- TizenTube: ad blocking, SponsorBlock, playback speed and more.
+- TizenTube: ad blocking, SponsorBlock, DeArrow (off at first), playback speed and more.
 
 ## Installing
 
@@ -58,8 +58,8 @@ later and TizenTube GPL-3.0-only; `tools/deps.sh` says where from.
 - nyathea: OunceTube developer
 - The Cobalt Authors (Google): Cobalt and Starboard
 - reisxd and contributors: TizenTube
-- The FFmpeg developers: the AAC decoder; and Souldbminer who's FFmpeg ounce port was used for this project
+- The FFmpeg developers: the AAC decoder; and Souldbminer whose FFmpeg ounce port was used for this project
 - Xiph.Org and contributors: Opus
 - The WebM project: libvpx, in the test bed only
 - Ouncebrew contributors: for KaiHEN, which makes this all possible
-- Ajay Ramachandran and contributors: SponsorBlock and its data
+- Ajay Ramachandran and contributors: SponsorBlock, DeArrow and their data

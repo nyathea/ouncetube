@@ -3,7 +3,7 @@
 # it is. npm takes its packages from its cache where it can.
 cd "$(dirname "$0")/.." || exit 1
 SOURCE=${TIZENTUBE:-deps/TizenTube}; O=build/tizentube
-mkdir -p $O && rm -rf $O/mods $O/dist && cp -R "$SOURCE/mods" $O/ && cp "$SOURCE/package.json" "$SOURCE/LICENSE" $O/ && cp src/tizentube/qrImage.js $O/mods/ui/ || exit 1
+mkdir -p $O && rm -rf $O/mods $O/dist && cp -R "$SOURCE/mods" $O/ && cp "$SOURCE/package.json" "$SOURCE/LICENSE" $O/ && cp src/tizentube/qrImage.js $O/mods/ui/ && cp src/tizentube/deArrow.js $O/mods/features/ || exit 1
 # Some of the packages are for one system only.
 KEY="$(uname -sm) $(cksum < $O/mods/package-lock.json)"
 [ -d $O/node_modules ] && [ "$(cat $O/lock)" = "$KEY" ] || {
@@ -17,12 +17,26 @@ def change(name, old, new):
     text = open(path, encoding="utf-8").read()
     if text.count(old) != 1: sys.exit(f"{name}: expected once: {old}")
     open(path, "w", encoding="utf-8").write(text.replace(old, new))
+def cut(name, start, end):
+    path = sys.argv[1] + "/" + name
+    text = open(path, encoding="utf-8").read()
+    if text.count(start) != 1 or text.count(end) != 1: sys.exit(f"{name}: expected once: {start} and {end}")
+    open(path, "w", encoding="utf-8").write(text[:text.index(start)] + text[text.index(end):])
 # On the first start YouTube has not stored what this reads, and the error
 # would stop all that comes after it.
 change("ui/disableWhosWatching.js", "\ndisableWhosWatching(configRead('enableWhoIsWatchingMenu'));",
        "\ntry { disableWhosWatching(configRead('enableWhoIsWatchingMenu')); } catch (e) { console.info('TizenTube: no startup screens stored yet'); }")
 # The rest calls it by this name.
 change("config.js", "videoPreferredCodec: 'any'", "preferredVideoCodec: 'any'")
+# Its DeArrow left out every video by mistake, so nobody has seen it work, but the
+# setting is stored as on. Ours (src/tizentube/deArrow.js) has a new one, which is off.
+cut("features/adblock.js", "    if (!item.tileRenderer && item.lockupViewModel) continue;\n    if (!item?.lockupViewModel?.contentType !==", "  }\n}\n\n\nfunction hqify(items) {")
+change("userScript.js", 'import "./features/sponsorblock.js";', 'import "./features/sponsorblock.js";\nimport "./features/deArrow.js";')
+change("config.js", "enableDeArrow: true", "deArrow: false")
+# Ours asks for the first videos of each row before the page draws them.
+change("features/adblock.js", "function deArrowify(items) {\n", "function deArrowify(items) {\n  expect(items);\n")
+change("features/adblock.js", "import Chapters from '../ui/chapters.js';", "import Chapters from '../ui/chapters.js';\nimport { expect } from './deArrow.js';")
+change("ui/settings.js", "value: 'enableDeArrow'\n", "value: 'deArrow'\n")
 # YouTube draws a row without videos as one that is still loading, so a row the
 # filters emptied has to go. The copy is there as rows go while it runs.
 change("features/adblock.js", "  for (const shelve of shelves) {\n    if (shelve.shelfRenderer) {",
