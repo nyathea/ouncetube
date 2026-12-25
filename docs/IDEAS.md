@@ -13,7 +13,6 @@ marked "built" are in the code since then; the console test is still to come.
 1. **A settings file** (8). Many of the other ideas need a place for their switch.
 2. **The console's keyboard for search** (9). The comment keyboard already does most of it.
 3. **Joy-Con mouse** (15). The most "Switch 2" thing on this list.
-4. **120 Hz in handheld** (16). Smoother films and menus.
 
 ## Easy
 
@@ -70,8 +69,8 @@ in the long-press menu, which stay YouTube's.
 
 ### 8. Settings (built)
 
-The highest quality when docked and JIT are in OunceTube Settings, and + asks
-before it closes. A page for the buttons was built and removed, as it was not useful. Still open: 120 Hz and the mouse (ideas 15 and 16),
+The highest quality when docked, 120 Hz and JIT are in OunceTube Settings, and + asks
+before it closes. A page for the buttons was built and removed, as it was not useful. Still open: the mouse (idea 15),
 and the splash screen: YouTube's, none, or an own picture.
 
 ### 9. The console's keyboard for search
@@ -130,20 +129,10 @@ Slide a Joy-Con on the table to point, press to click, use its stick to scroll.
   answer it.
 - We have to draw the pointer, and hide it when the mouse is not in use.
 
-### 16. 120 Hz and VRR in handheld (medium)
+### 16. 120 Hz (built)
 
-Films have 24 pictures a second, which do not divide evenly into 60, so they judder
-slightly. At 120 Hz each one stays for exactly 5 refreshes. Menus could move twice as
-smoothly.
-
-- `nwindowSetFrameRates(window, 0, 0, true)` asks for it. libounce says it works on the
-  console's screen, and the OunceVK build we use already follows that setting.
-- Cobalt limits itself to one picture per 16 ms. Its graphics extension
-  (`GetMinimumFrameIntervalInMilliseconds`) can lower that to 8.
-- `src/sb/video_decoder.cc` tells the player that the screen has 60 Hz. It must give the
-  real rate (`vi2QueryDisplayRefreshRate`).
-- It costs battery. One way is 120 Hz only for 24 and 25 fps videos, as TizenTube's "Auto
-  Frame Rate" does. That setting also waits for `window.h5vcc.tizentube` (idea 14).
+A setting, off at first, for handheld and the dock. `docs/DEVELOPMENT.md` says how it works.
+Still open: VRR.
 
 120 fps for the videos themselves is not possible: the decoder stops at 60.
 
