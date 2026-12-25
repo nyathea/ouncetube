@@ -17,9 +17,11 @@
 #include "keys.h"
 #include "leave.h"
 #include "starboard/common/log.h"
+#include "update.h"
 
 bool PlatformInitialize() {
   signal(SIGPIPE, SIG_IGN);
+  UpdateInstall(std::string(PlatformRoot()) + "/update");
   StartKeys();
   return true;
 }
@@ -43,6 +45,7 @@ void PlatformFinish() {
     closedir(tasks);
   }
   SB_LOG(INFO) << count << " threads left";
+  if (UpdateInstall(std::string(PlatformRoot()) + "/update") && UpdateRestart()) SB_LOG(INFO) << "Starting the new version";
 }
 void PlatformThreadStarted(int) {}
 void PlatformThreadEnd() {

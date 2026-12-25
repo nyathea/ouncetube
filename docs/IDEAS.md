@@ -110,15 +110,10 @@ after, if it does not go on by itself.
 Typing in search, space to pause, arrows to move. Mostly a table from one set of key codes
 to the other. The keys must not reach the log.
 
-### 14. Tell about updates
+### 14. Tell about updates (built)
 
-Once a day, ask GitHub for the latest release and show "0.15 is out" in the app. TizenTube
-has a finished window for this, but only looks for it when `window.h5vcc.tizentube` exists.
-We could provide that object and point the window at our repository.
-`https://api.github.com/` must be added to `kAllowed` in `src/loader/page_script.cc`.
-
-Installing from inside the app is a second step: unpack next to the old files, check them,
-and swap at the next start, so that a lost connection cannot leave half an update.
+At each start the app asks GitHub for the latest release, and the page offers it. See "Updates"
+in `DEVELOPMENT.md`. Still open: a setting that turns the question off for good.
 
 ## Taking more from the Switch 2
 

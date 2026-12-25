@@ -18,6 +18,7 @@
 #include "starboard/common/log.h"
 #include "starboard/event.h"
 #include "starboard/system.h"
+#include "update.h"
 
 namespace {
 void (*g_cobalt_event)(const SbEvent*);
@@ -84,6 +85,7 @@ int CobaltMain(int argc, char** argv) {
     CobaltApplication application(SbEventHandle);
     result = application.Run(static_cast<int>(all.size()), all.data());
   }
+  UpdateStop();
   SB_LOG(INFO) << "Exit " << result;
   PlatformFinish();
   return result;

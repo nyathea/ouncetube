@@ -20,8 +20,11 @@ A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's officia
 ## Installing
 
 Unpack the zip from [Releases](https://github.com/nyathea/ouncetube/releases) onto the
-root of the SD card, then start OunceTube from the homebrew menu. To update, do the
-same again. The sign-in stays.
+root of the SD card, then start OunceTube from the homebrew menu. The sign-in stays when
+you do the same with a newer version.
+
+From 0.15.0 on it updates itself: it asks GitHub for a newer version when it starts, tells
+you, and installs it if you want. "Check for updates" is also at the end of the settings.
 
 It is two files in `switch/ouncetube`: `ouncetube.nro` and `libcobalt.img`. The folders
 `content` and `licenses` there are from 0.14.1 and before, and can be deleted. To run

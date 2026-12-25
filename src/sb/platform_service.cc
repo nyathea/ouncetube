@@ -11,6 +11,7 @@
 #include "settings.h"
 #include "starboard/common/log.h"
 #include "starboard/extension/platform_service.h"
+#include "update.h"
 
 using Answer = std::string (*)(const std::string& message);
 
@@ -35,6 +36,7 @@ Answer Find(const char* name) {
   if (!strcmp(name, kScreen)) return [](const std::string&) { return VideoLimit(); };
   if (!strcmp(name, kSettingsService)) return SettingsMessage;
   if (!strcmp(name, kExitService)) return ExitMessage;
+  if (!strcmp(name, kUpdateService) && !PlatformAppFile().empty()) return UpdateMessage;
   return nullptr;
 }
 

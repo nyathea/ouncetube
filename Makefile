@@ -45,7 +45,7 @@ LINUX := $(addprefix $S/shared/linux/,socket_get_interface_address.cc system_get
 CXX := g++
 MESA := build/mesa
 FLAGS := -I$(MESA)/include -DEGL_NO_PLATFORM_SPECIFIC_TYPES
-LIBS := -L$(MESA)/lib -Wl,-rpath,/w/$(MESA)/lib -lEGL -lGLESv2 -lpthread -ldl
+LIBS := -L$(MESA)/lib -Wl,-rpath,/w/$(MESA)/lib -lEGL -lGLESv2 -lpthread -ldl -l:libz.so.1  # Its headers are in src/linux/include.
 FLAGS += -Isrc/linux -Isrc/linux/include -Ithird_party/libvpx/source/libvpx
 VPX := $(shell sed -n '/^libvpx_srcs_generic = /,/^]/s/^ *"\/\/\(.*\.c\)",/\1/p' third_party/libvpx/libvpx_srcs.gni) \
 	third_party/libvpx/source/config/linux/generic/vpx_config.c
@@ -61,7 +61,7 @@ SWITCH_REPLACES := file_atomic_replace.cc memory_map.cc memory_protect.cc memory
 	system_get_number_of_processors.cc time_get_monotonic_thread_now.cc time_zone_get_current.cc
 POSIX := $(filter-out $(addprefix %/,$(SWITCH_REPLACES)),$(POSIX))
 FLAGS := $(ARCH) -D__SWITCH__ -D__SWITCH2__ -D_GNU_SOURCE -DSSIZE_MAX=__PTRDIFF_MAX__ -DSOL_TCP=IPPROTO_TCP -I$(DEVKITPRO)/portlibs/switch2/include -I$(LIBNX)/include -Isrc/switch/include -ffunction-sections
-LIBS := -specs=$(DEVKITPRO)/libounce/switch.specs $(ARCH) -L$(DEVKITPRO)/portlibs/switch2/lib -L$(LIBNX)/lib -lEGL -lkaihen -lnx -Wl,--gc-sections -Wl,--wrap=pthread_create -Wl,--wrap=__nx_win_exit
+LIBS := -specs=$(DEVKITPRO)/libounce/switch.specs $(ARCH) -L$(DEVKITPRO)/portlibs/switch2/lib -L$(LIBNX)/lib -lEGL -lkaihen $(DEVKITPRO)/portlibs/switch/lib/libcurl.a $(DEVKITPRO)/portlibs/switch/lib/libz.a -lnx -Wl,--gc-sections -Wl,--wrap=pthread_create -Wl,--wrap=__nx_win_exit
 GOAL := $B/ouncetube.nro
 $B/$S/shared/posix/socket_send_to.o: CXXFLAGS += -include src/switch/send_to.h -Dsendto=SendTo
 endif
@@ -79,8 +79,12 @@ DEFINES := -DSB_API_VERSION=15 -DSTARBOARD -DSTARBOARD_IMPLEMENTATION -DCOBALT_B
 	$(foreach t,CHAR:1 DOUBLE:8 ENUM:4 FLOAT:4 INT:4 LLONG:8 SHORT:2,-DSB_SIZE_OF_$(subst :,=,$t))
 CXXFLAGS := -std=gnu++17 -O2 -g -fsigned-char -include time.h -MMD -MP $(FLAGS) $(DEFINES) -I$(SB) -I. -Isrc/loader -Isrc/sb
 $B/src/%.o: CXXFLAGS += -Wall
-$B/src/switch/platform.o: CXXFLAGS += -DVERSION='"$(VERSION)"'
-$B/src/switch/platform.o $B/ouncetube.nacp: build/version
+VERSIONED := $(addprefix $B/src/,switch/platform.o switch/fetch.o loader/update.o)
+$(VERSIONED): CXXFLAGS += -DVERSION='"$(VERSION)"'
+$(VERSIONED) $B/ouncetube.nacp: build/version
+# Only these two, as the folder also has other versions of what the devkit has.
+$B/src/switch/fetch.o: CXXFLAGS += -DCURL_STATICLIB -idirafter $(DEVKITPRO)/portlibs/switch/include
+$B/src/loader/unzip.o: CXXFLAGS += $(if $(DEVKITPRO),-idirafter $(DEVKITPRO)/portlibs/switch/include)
 build/version: FORCE
 	@mkdir -p build
 	@echo $(VERSION) | cmp -s - $@ || echo $(VERSION) > $@
@@ -154,6 +158,9 @@ INJECTOR := third_party/OunceTube-Injector
 build/tizentube/tizentube.js: tools/build-tizentube.sh $(shell find $(INJECTOR)/mods -type f -not -path '*/node_modules/*')
 	tools/build-tizentube.sh
 R := build/romfs
+# Those that GitHub's servers use now, and their likely next ones: Sectigo and
+# USERTrust, ISRG (Let's Encrypt) and DigiCert.
+UPDATE_CERTIFICATES := da0cfd1d 9046744a f30dd6ad fc5a8f99 4042bcee 0b9bc432 607986c7
 SPLASH := content/web/cobalt/browser/splash_screen
 # SOURCES.txt names the submodule's commit.
 build/romfs.done: Makefile build/version $(PAGE_SCRIPTS) src/loader/offline.js tools/make_splash.py tools/make_sources.py tools/unpack_font.js tools/deps.sh
@@ -161,6 +168,7 @@ build/romfs.done: Makefile build/version $(PAGE_SCRIPTS) src/loader/offline.js t
 	mkdir -p $R/licenses
 	cp -Rf $(RELEASE)/content $R/
 	cp $(RELEASE)/manifest.json $R/  # Has the version, for the user agent.
+	cat $(UPDATE_CERTIFICATES:%=$(RELEASE)/content/ssl/certs/%.0) > $R/update.pem
 	chmod -R u+w $R
 	rm -rf $R/content/web/debug_remote
 	find $R -name .DS_Store -delete
@@ -176,6 +184,8 @@ build/romfs.done: Makefile build/version $(PAGE_SCRIPTS) src/loader/offline.js t
 	cp $(SB)/LICENSE $R/licenses/Cobalt.txt
 	cp $S/content/fonts/LICENSES.txt $R/licenses/Fonts.txt
 	cp third_party/opus/src/COPYING $R/licenses/Opus.txt
+	cp third_party/curl/COPYING $R/licenses/curl.txt
+	sed -n '/^  Copyright/,/^\*\//p' src/linux/include/zlib.h | sed '$$d' > $R/licenses/zlib.txt
 	cp $(or $(FFMPEG_SOURCE),deps/FFmpeg)/COPYING.LGPLv2.1 $R/licenses/FFmpeg.txt
 	python3 -I tools/make_sources.py $(VERSION) > $R/licenses/SOURCES.txt
 	touch $@
@@ -191,12 +201,12 @@ zip:
 	python3 -I tools/make_zip.py dist/ouncetube dist/ouncetube-$(VERSION).zip
 $B/root_test: tests/root_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/root_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-$B/egl_test $B/input_test $B/redact_test $B/quiet_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test $B/microphone_test $B/keyboard_test $B/platform_error_test $B/rom_files_test $B/settings_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
+$B/egl_test $B/input_test $B/redact_test $B/quiet_test $B/update_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test $B/microphone_test $B/keyboard_test $B/platform_error_test $B/rom_files_test $B/settings_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 # With a decoder of its own.
 $B/video_test: tests/video_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o %/linux/video_decoder.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-test: $B/settings_test $B/rom_files_test $B/platform_error_test $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/quiet_test $B/size_test $B/storage_test
+test: $B/settings_test $B/rom_files_test $B/platform_error_test $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/quiet_test $B/update_test $B/size_test $B/storage_test
 	$B/settings_test
 	$B/rom_files_test
 	$B/platform_error_test
@@ -212,6 +222,7 @@ test: $B/settings_test $B/rom_files_test $B/platform_error_test $B/keyboard_test
 	$B/input_test
 	$B/redact_test
 	$B/quiet_test
+	$B/update_test
 	$B/size_test
 	$B/storage_test
 	$B/root_test

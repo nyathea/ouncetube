@@ -14,4 +14,5 @@ FFmpeg (its AAC decoder), LGPL-2.1-or-later: {deps['FFMPEG_URL']}/tree/{deps['FF
 Cobalt, BSD: https://github.com/youtube/cobalt, unchanged code from
   {deps['COBALT_URL']}
 Opus, BSD: third_party/opus in OunceTube's source.
+curl 7.69.1, curl license, and zlib, from devkitPro: https://github.com/devkitPro/pacman-packages
 libounce, ISC, and OunceVK, MIT: https://github.com/ouncebrew""")

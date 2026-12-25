@@ -26,6 +26,7 @@
 #include "show_keyboard.h"
 #include "starboard/common/log.h"
 #include "starboard/thread.h"
+#include "update.h"
 
 #define ROOT "/switch/ouncetube"
 #define OLD_ROOT "/switch/cobalt-ounce"  // Until 0.11.
@@ -197,18 +198,19 @@ void PlatformLog(const char* text) {
 
 const char* PlatformRoot() { return g_root.c_str(); }
 const char* PlatformRomFiles() { return "romfs:"; }
+std::string PlatformAppFile() {
+  std::string path = g_argc > 0 && g_argv[0] ? g_argv[0] : "";
+  if (path.compare(0, 5, "sdmc:") == 0) path.erase(0, 5);
+  return path[0] == '/' ? path : "";
+}
 
 bool PlatformInitialize() {
   // Next to the NRO first, wherever that is. Cobalt needs paths that start
   // with a slash; without a device name they are on the SD card.
   std::vector<std::string> directories;
-  if (g_argc > 0 && g_argv[0]) {
-    std::string path = g_argv[0];
-    SB_LOG(INFO) << "Started as " << path;
-    if (path.compare(0, 5, "sdmc:") == 0) path.erase(0, 5);
-    const size_t slash = path.rfind('/');
-    if (path[0] == '/') directories.push_back(path.substr(0, slash));
-  }
+  const std::string app = PlatformAppFile();
+  SB_LOG(INFO) << "Started as " << app;
+  if (!app.empty()) directories.push_back(app.substr(0, app.rfind('/')));
   for (const char* other : {ROOT, ROOT "/ouncetube", "/switch", OLD_ROOT})
     if (directories.empty() || directories[0] != other) directories.push_back(other);
   const Result rc = romfsMountSelf("romfs");
@@ -328,8 +330,9 @@ void* PlatformOpenWindow(int* width, int* height) {
 static Thread g_watchdog;
 static UEvent g_left;
 static bool g_watched;
+static u64 g_patience = 5'000'000'000;
 static void Watch(void*) {
-  if (R_FAILED(waitSingle(waiterForUEvent(&g_left), 5'000'000'000))) svcExitProcess();
+  if (R_FAILED(waitSingle(waiterForUEvent(&g_left), g_patience))) svcExitProcess();
 }
 extern "C" void __real___nx_win_exit(void);
 extern "C" void __wrap___nx_win_exit(void) {  // The last step that could hang.
@@ -340,8 +343,16 @@ extern "C" void __wrap___nx_win_exit(void) {  // The last step that could hang.
   threadClose(&g_watchdog);
 }
 
+// hbloader then starts it in place of the menu.
+static void StartAgain() {
+  const std::string path = "sdmc:" + PlatformAppFile();
+  const bool can = envHasNextLoad() && R_SUCCEEDED(envSetNextLoad(path.c_str(), ("\"" + path + "\"").c_str()));
+  SB_LOG(INFO) << (can ? "Starting " : "The loader cannot start ") << path;
+}
+
 [[noreturn]] static void Leave(pthread_t cobalt) {
   ueventCreate(&g_left, false);
+  if (!access((g_root + "/update/ready").c_str(), F_OK)) g_patience = 60'000'000'000;
   g_watched = R_SUCCEEDED(threadCreate(&g_watchdog, Watch, nullptr, nullptr, 0x4000, 0x2B, -2)) &&
               R_SUCCEEDED(threadStart(&g_watchdog));
   pthread_join(cobalt, nullptr);
@@ -366,6 +377,12 @@ extern "C" void __wrap___nx_win_exit(void) {  // The last step that could hang.
   fclose(stderr);
   for (int file = 3; file < 1024; ++file) close(file);
   romfsUnmount("romfs");
+  // Now that ouncetube.nro is closed.
+  g_log = fopen("sdmc:" ROOT "/cobalt.log", "a");
+  UpdateInstall(g_root + "/update");
+  if (UpdateRestart()) StartAgain();
+  if (g_log) fclose(g_log);
+  g_log = nullptr;
   socketExit();
   nifmExit();
   _exit(0);  // Without the destructors of globals, as Cobalt's are not run either.
@@ -386,6 +403,17 @@ int main(int argc, char** argv) {
   PlatformLog("OunceTube " VERSION "\n");
   LogConsole();
   consoleUpdate(nullptr);
+  // The app did not close after it got an update, as when HOME closed it. The
+  // old one runs now, so the new one has to start.
+  const std::string app = PlatformAppFile();
+  for (const std::string& root : {app.substr(0, app.rfind('/')), std::string(ROOT)}) {
+    if (app.empty() || !UpdateInstall(root + "/update")) continue;
+    StartAgain();
+    SaveLog();
+    fclose(g_log);
+    consoleExit(nullptr);
+    return 0;
+  }
 
   SocketInitConfig sockets = *socketGetDefaultInitConfig();
   sockets.num_bsd_sessions = 8;

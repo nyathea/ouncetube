@@ -32,6 +32,24 @@ When + is pressed, `src/loader/exit.cc` sends the page the yellow key of a remot
 `mods/ui/exitPrompt.js` asks. If there is no page that can ask, or it does not answer in 1.5
 seconds, the app closes at once.
 
+## Updates
+
+`src/loader/update.cc` asks GitHub for the latest release, downloads its zip, compares it
+with the SHA-256 that GitHub gives, and unpacks it to `update/` next to the app. Nothing of
+the installed version changes until the app has closed. Then `UpdateInstall()` moves the new
+files into their place, or all old ones back if one cannot be moved. If the app was closed
+from the HOME Menu, that happens at the next start. `mods/ui/update.js` in OunceTube Injector
+shows it. The page cannot choose what is installed.
+
+A release has to have the tag `v1.2.3` and the file `ouncetube-1.2.3.zip` with
+`switch/ouncetube/ouncetube.nro` and `libcobalt.img` in it, as the workflow makes it. Versions
+in between, such as `0.15.0-test1`, count as older than `0.15.0`.
+
+The console's TLS checks GitHub's servers with the certificates that `UPDATE_CERTIFICATES` in
+the Makefile lists. In the test bed, `UPDATE=folder` stands in for GitHub, with a file `latest`
+(the answer of GitHub's API) and the zip. To try it on the console, build a version that is
+older than the latest release: `make zip PLATFORM=switch VERSION=0.14.0-test1`.
+
 ## Releases
 
 `tools/release.sh 0.13.0` sets the version, commits, tags and pushes. The workflow in
