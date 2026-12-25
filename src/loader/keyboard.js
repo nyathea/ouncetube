@@ -1,6 +1,7 @@
 // Runs in each page. YouTube offers a phone or the voice to write a comment.
-// This adds the console's keyboard below them. The text goes where that of the
-// voice goes: to the page with "send" and "redo".
+// This adds the console's keyboard before the voice, which YouTube chooses first
+// and which stays the last one. The text goes where that of the voice goes: to the
+// page with "send" and "redo".
 //
 // YouTube's names are other ones in each version, except for the few here. If
 // one of them is missing, there is no button, and the rest stays as it is.
@@ -55,6 +56,13 @@
       if (match) return match[1];
     }
     return null;
+  }
+
+  // The name of a function that a node was given, from its code.
+  function functionOf(node, pattern) {
+    return Object.keys(node.props).filter(function(name) {
+      return typeof node.props[name] === 'function' && pattern.test(Function.prototype.toString.call(node.props[name]));
+    })[0];
   }
 
   // The class of YouTube's with this tag, or null.
@@ -123,18 +131,27 @@
       return;
     }
     state.text = null;
-    var phone = phoneButton(view, state, box.children), voice = find(box.children, 'inlineVoiceEntry');
+    var voice = find(box.children, 'inlineVoiceEntry');
     var free = find(box.children, 'emptyCommentPreview');  // Its place, the third, is not used here.
-    if (!phone || !free) return;
-    // Of the functions of the box, one tells which places can be chosen.
-    var choose = Object.keys(box.props).filter(function(name) {
-      return typeof box.props[name] === 'function' && /\bswitch\b/.test(Function.prototype.toString.call(box.props[name]));
-    })[0];
-    if (!choose && !(choose = state.choose)) return;
-    state.choose = choose;
-    var original = box.props[choose];
-    box.props[choose] = function(place) { return place === 2 || original.apply(this, arguments); };
-    if (!original(0) && !original(1)) box.props.selectedIndex = 2;
+    if (!voice || !free) return;
+    // Of the functions of the box, one tells which places can be chosen, and one
+    // gets the place that was chosen.
+    var choose = functionOf(box, /\bswitch\b/), chosenPlace = functionOf(box, /\bselectedIndex:/);
+    if (!choose || !chosenPlace) return;
+    // The voice and the free place change places, also while it listens. YouTube
+    // still sees the voice as 1.
+    var canChoose = box.props[choose], choice = box.props[chosenPlace];
+    var place = function(shown) { return shown === 1 ? 2 : shown === 2 ? 1 : shown; };
+    voice.list[voice.index] = free.node;
+    free.list[free.index] = voice.node;
+    box.props[choose] = function(shown) { return canChoose(place(shown)); };
+    box.props[chosenPlace] = function(shown) { return choice(place(shown)); };
+    box.props.selectedIndex = place(box.props.selectedIndex);
+
+    var phone = phoneButton(view, state, box.children);
+    if (!phone) return;
+    box.props[choose] = function(shown) { return shown === 1 || canChoose(place(shown)); };
+    if (!canChoose(0) && !canChoose(1)) box.props.selectedIndex = 1;
     state.enter = function(text) {
       state.text = text;
       view[state.complete](text);
@@ -144,9 +161,9 @@
     ['onTap', 'iconName', 'iconImage', 'secondaryIconImage', 'leadingAsset', 'loggingDirectives', 'rendererContext', 'accessibilityId', 'trackingParams', 'entityKey'].forEach(function(name) { delete data[name]; });
     var props = {data: data, idomKey: 'ounceKeyboardButton'};
     // The voice's has the space between two buttons.
-    if (voice) props.className = [phone.props.className].concat(voice.node.props.className);
+    props.className = [phone.props.className].concat(voice.node.props.className);
     props[state.action] = function() { type(oldText(view), state.enter); };
-    free.list[free.index] = Object.assign({}, free.node, {type: phone.type, props: Object.assign({}, phone.props, props)});
+    voice.list[voice.index] = Object.assign({}, free.node, {type: phone.type, props: Object.assign({}, phone.props, props)});
   }
 
   // YouTube loads the view with the page for videos.
