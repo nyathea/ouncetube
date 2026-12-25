@@ -123,6 +123,12 @@ the threads that Cobalt leaves asleep. If a step hangs for 5 seconds or crashes,
 HOME Menu comes instead. kaiHEN writes what a program left behind to
 `sdmc:/kaihen/nro-cleanup.txt`.
 
+A [forwarder](https://github.com/ImDella/sw2-nro-forwarder) has its own copy of hbloader. That
+one ends the process when the app returns, which the console reports as a crash. Its settings
+are in the process's memory: `src/loader/forwarder.cc` looks there, and then `Leave()` asks the
+console to close the app (`__nx_applet_exit_mode`). With "Return to hbmenu on exit" in the
+forwarder, or from the homebrew menu, OunceTube returns as before.
+
 ## Undocking
 
 `src/loader/screen.js` is in the NRO's `content/web/debug_backend/` and runs in the page. When the screen gets smaller, or the

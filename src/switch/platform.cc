@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "find_root.h"
+#include "forwarder.h"
 #include "image.h"
 #include "input.h"
 #include "keyboard.h"
@@ -329,7 +330,8 @@ void* PlatformOpenWindow(int* width, int* height) {
   return nwindowGetDefault();
 }
 
-// Back to hbloader, which opens the homebrew menu. It expects its memory and an
+// Back to hbloader, which opens the homebrew menu, or to the HOME Menu if a
+// forwarder started the app. hbloader expects its memory and an
 // app without threads; it pauses those that are left. If anything here hangs or
 // crashes, the app closes and the HOME Menu comes instead.
 static Thread g_watchdog;
@@ -355,6 +357,21 @@ static void StartAgain() {
   SB_LOG(INFO) << (can ? "Starting " : "The loader cannot start ") << path;
 }
 
+extern "C" u32 __nx_applet_exit_mode;
+
+// Whether the loader ends the process when we return, instead of opening the menu.
+static bool LoaderEnds() {
+  const std::string app = PlatformAppFile();
+  MemoryInfo info;
+  u32 page;
+  for (u64 at = 0; R_SUCCEEDED(svcQueryMemory(&info, &page, at)); at = info.addr + info.size) {
+    // The data of the process's program. Ours is that of a module.
+    if (info.type == MemType_CodeMutable && (info.perm & Perm_R) && ForwarderEnds(reinterpret_cast<void*>(info.addr), info.size, app)) return true;
+    if (info.addr + info.size <= at) break;
+  }
+  return false;
+}
+
 [[noreturn]] static void Leave(pthread_t cobalt) {
   ueventCreate(&g_left, false);
   if (!access((g_root + "/update/ready").c_str(), F_OK)) g_patience = 60'000'000'000;
@@ -362,7 +379,8 @@ static void StartAgain() {
               R_SUCCEEDED(threadStart(&g_watchdog));
   pthread_join(cobalt, nullptr);
   const int left = LeaveEndThreads(1'000'000);
-  SB_LOG(INFO) << "Back to the homebrew menu, " << left << " threads left";
+  const bool home = LoaderEnds() && !UpdateRestart();
+  SB_LOG(INFO) << "Back to the " << (home ? "HOME Menu, " : "homebrew menu, ") << left << " threads left";
   MemoryReleaseAll();
   PlatformVideoPlaying(false);
   PlatformMicrophoneClose();
@@ -390,6 +408,7 @@ static void StartAgain() {
   g_log = nullptr;
   socketExit();
   nifmExit();
+  if (home) __nx_applet_exit_mode = 1;  // Asks the console to close the app, so that it is no crash.
   _exit(0);  // Without the destructors of globals, as Cobalt's are not run either.
 }
 

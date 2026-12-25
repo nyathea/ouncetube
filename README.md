@@ -35,7 +35,8 @@ without TizenTube, put an empty file `no_tizentube` next to them.
 Press the left stick for the settings, which are TizenTube's and some more. In Video Player
 Settings is the highest quality when docked (handheld has up to 1080p).
 
-Press + to close OunceTube and go back to the homebrew menu. It asks first.
+Press + to close OunceTube and go back to the homebrew menu, or to the HOME Menu if a
+forwarder started it. It asks first.
 
 The touch screen works for taps: on videos, buttons and a video's progress bar.
 
