@@ -1,11 +1,15 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <sys/syscall.h>
 #include <unistd.h>
 #include "image.h"
 #include "platform.h"
 #include "starboard/event.h"
 void PlatformLog(const char* text) { fputs(text, stderr); }
-const char* PlatformRoot() { return "/tmp"; }
+const char* PlatformRoot() {
+  const char* const root = getenv("TEST_ROOT");  // For a test that shares no files with those that run at the same time.
+  return root ? root : "/tmp";
+}
 const char* PlatformRomFiles() { return "/tmp/rom"; }
 void PlatformThreadStarted(int) {}
 void PlatformThreadEnd() {

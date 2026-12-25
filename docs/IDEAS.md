@@ -68,21 +68,11 @@ in the long-press menu, which stay YouTube's.
 
 ## Medium
 
-### 8. Settings
+### 8. Settings (built)
 
-First a file, `sdmc:/switch/ouncetube/settings.ini`, read at the start. Later a page in
-TizenTube's settings panel, which we patch anyway. The keyboard's service
-(`src/sb/keyboard.cc`) shows how the page can talk to our code. Worth having there:
-
-| Setting | For |
-| --- | --- |
-| Buttons | Any button to any action: seek, captions, speed, next video |
-| What + does | Close at once, hold, press twice, or nothing |
-| Highest quality, handheld and docked | Slow internet, data limits, battery |
-| Sound delay | Idea 10 |
-| 120 Hz, mouse | Ideas 15 and 16 |
-| JIT | Instead of the `no_jit` file, which should still work |
-| Splash screen | YouTube's, none, or an own picture |
+The highest quality when docked, the sound delay and JIT are in OunceTube Settings, and + asks
+before it closes. A page for the buttons was built and removed, as it was not useful. Still open: 120 Hz and the mouse (ideas 15 and 16),
+and the splash screen: YouTube's, none, or an own picture.
 
 ### 9. The console's keyboard for search
 

@@ -12,6 +12,7 @@
 
 #include "avc.h"
 #include "platform_media.h"
+#include "settings.h"
 #include "starboard/common/time.h"
 #include "starboard/shared/starboard/audio_sink/audio_sink_internal.h"
 
@@ -79,6 +80,24 @@ int main() {
   Source c(2, 2.0f);
   { std::lock_guard<std::mutex> lock(c.mutex); }
   delete (b.sink);
+  // With a delay the sound comes at once, and the clock of the video later.
+  Settings delayed;
+  delayed.sound_delay = 300;
+  SettingsReplace(delayed);
+  Source d(2, 0.0f, 48000), small(2, 0.0f, 4096);
+  usleep(200'000);
+  CHECK(d.Consumed() == 0 && small.Consumed() > 0);  // As far as the buffer lets it.
+  usleep(400'000);
+  const int late = d.Consumed();
+  CHECK(late > 48000 * 200 / 1000 && late < 48000 * 330 / 1000);
+  d.sink->SetPlaybackRate(0.0);
+  usleep(450'000);
+  const int all = d.Consumed();
+  usleep(100'000);
+  CHECK(all > late && d.Consumed() == all);
+  delete (d.sink);
+  delete (small.sink);
+  SettingsReplace(Settings());
   usleep(100'000);
   delete (a.sink);
   delete (c.sink);

@@ -75,10 +75,18 @@ void LogAddress(const char* name, u64 address) {
 
 // For bug reports.
 void LogConsole() {
-  const u32 version = hosversionGet();
+  // On Switch 2 hosversionGet() always says 20.0.0.
+  SetSysFirmwareVersion firmware = {};
+  Result rc = setsysInitialize();
+  if (R_SUCCEEDED(rc)) {
+    rc = setsysGetFirmwareVersion(&firmware);
+    setsysExit();
+  }
+  char version[32] = "unknown";
+  if (R_SUCCEEDED(rc)) snprintf(version, sizeof(version), "%u.%u.%u", firmware.major, firmware.minor, firmware.micro);
   std::string loader;
   if (const char* info = envGetLoaderInfo()) loader.assign(info, strnlen(info, std::min<u64>(envGetLoaderInfoSize(), 64)));
-  SB_LOG(INFO) << "Firmware " << HOSVER_MAJOR(version) << "." << HOSVER_MINOR(version) << "." << HOSVER_MICRO(version)
+  SB_LOG(INFO) << "Firmware " << version
                << ", " << (hosversionIsKaiHEN() ? "kaiHEN" : "not kaiHEN") << ", loader: "
                << (loader.empty() ? "no name" : loader);
 }
@@ -304,7 +312,9 @@ void* PlatformOpenWindow(int* width, int* height) {
       nwindowSetDimensions(nwindowGetDefault(), kHandheldWidth, kHandheldHeight);
     }
   }
-  SB_LOG(INFO) << (appletGetOperationMode() == AppletOperationMode_Console ? "Docked" : "Handheld");
+  const bool docked = appletGetOperationMode() == AppletOperationMode_Console;
+  SB_LOG(INFO) << (docked ? "Docked" : "Handheld");
+  VideoSetDocked(docked);
   if (!ScreenSize(width, height)) {
     *width = kHandheldWidth;
     *height = kHandheldHeight;
@@ -373,7 +383,7 @@ int main(int argc, char** argv) {
   chdir("sdmc:/");
   // The GPU driver's messages. Its own file, as its writes do not use our lock.
   if (freopen("sdmc:" ROOT "/gpu.log", "w", stderr)) setvbuf(stderr, nullptr, _IOLBF, 0);
-  PlatformLog("OunceTube " VERSION ", built with JIT " JIT "\n");
+  PlatformLog("OunceTube " VERSION "\n");
   LogConsole();
   consoleUpdate(nullptr);
 
@@ -439,7 +449,7 @@ int main(int argc, char** argv) {
       InputUpdate(held & ~ignored_buttons);
       ReadTouch(&ignore_touch);
       int width, height;
-      if (SbWindowIsValid(CurrentWindow()) && ScreenSize(&width, &height)) WindowResized(width, height);
+      if (SbWindowIsValid(CurrentWindow()) && ScreenSize(&width, &height)) WindowResized(width, height, appletGetOperationMode() == AppletOperationMode_Console);
       svcSleepThread(16'000'000);
       continue;
     }

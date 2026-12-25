@@ -5,40 +5,61 @@
 
 #include <string>
 
+#include "exit.h"
 #include "keyboard.h"
 #include "platform_media.h"
+#include "settings.h"
 #include "starboard/common/log.h"
 #include "starboard/extension/platform_service.h"
+
+using Answer = std::string (*)(const std::string& message);
 
 struct CobaltExtensionPlatformServicePrivate {
   void* context;
   ReceiveMessageCallback receive;
-  bool keyboard;
+  Answer answer;  // Of our own services. nullptr is the microphone.
 };
 
 namespace {
 constexpr char kSoftMic[] = "com.google.youtube.tv.SoftMic";
+constexpr char kScreen[] = "com.nyathea.ouncetube.Screen";  // For src/loader/screen.js.
 
-bool IsKeyboard(const char* name) { return !strcmp(name, kKeyboardService); }
+std::string KeyboardAnswer(const std::string& message) {
+  std::string answer;
+  if (!KeyboardMessage(message, &answer)) SB_LOG(ERROR) << "Keyboard: unknown message";
+  return answer;
+}
+
+Answer Find(const char* name) {
+  if (!strcmp(name, kKeyboardService) && PlatformKeyboardAvailable()) return KeyboardAnswer;
+  if (!strcmp(name, kScreen)) return [](const std::string&) { return VideoLimit(); };
+  if (!strcmp(name, kSettingsService)) return SettingsMessage;
+  if (!strcmp(name, kExitService)) return ExitMessage;
+  return nullptr;
+}
 
 bool Has(const char* name) {
-  return (!strcmp(name, kSoftMic) && PlatformMicrophoneAvailable()) || (IsKeyboard(name) && PlatformKeyboardAvailable());
+  return (!strcmp(name, kSoftMic) && PlatformMicrophoneAvailable()) || Find(name);
 }
 
 CobaltExtensionPlatformService Open(void* context, const char* name, ReceiveMessageCallback receive) {
-  const bool has = Has(name), keyboard = IsKeyboard(name);
+  const bool has = Has(name);
+  const Answer answer = Find(name);
+  if (answer == ExitMessage) ExitPageOpened();
   free(const_cast<char*>(name));  // From Cobalt's new[], which is our malloc().
-  return has ? new CobaltExtensionPlatformServicePrivate{context, receive, keyboard} : kCobaltExtensionPlatformServiceInvalid;
+  return has ? new CobaltExtensionPlatformServicePrivate{context, receive, answer} : kCobaltExtensionPlatformServiceInvalid;
 }
 
-void Close(CobaltExtensionPlatformService service) { delete service; }
+void Close(CobaltExtensionPlatformService service) {
+  if (service->answer == ExitMessage) ExitPageClosed();
+  delete service;
+}
 
 void* Send(CobaltExtensionPlatformService service, void* data, uint64_t length, uint64_t* output_length, bool* invalid) {
   const std::string message(static_cast<const char*>(data), length);
-  if (service->keyboard) {
-    std::string answer;
+  if (service->answer) {
+    const std::string answer = service->answer(message);
     *invalid = false;
-    if (!KeyboardMessage(message, &answer)) SB_LOG(ERROR) << "Keyboard: unknown message";
     *output_length = answer.size();
     if (answer.empty()) return nullptr;
     void* const copy = malloc(answer.size());

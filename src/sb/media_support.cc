@@ -6,6 +6,7 @@
 
 #include "platform_media.h"
 #include "platform_window.h"
+#include "settings.h"
 #include "starboard/shared/media_session/playback_state.h"
 #include "starboard/shared/starboard/media/media_support_internal.h"
 #include "starboard/shared/starboard/media/media_util.h"
@@ -24,13 +25,24 @@ bool SbMediaIsAudioSupported(SbMediaAudioCodec codec, const MimeType*, int64_t b
          bitrate <= kSbMediaMaxAudioBitrateInBitsPerSecond;
 }
 
+void VideoForgetAnswers() {
+  starboard::shared::starboard::media::MimeSupportabilityCache::GetInstance()->ClearCachedMimeSupportabilities();
+  starboard::shared::starboard::media::KeySystemSupportabilityCache::GetInstance()->ClearCache();
+}
+
 static std::atomic<bool> g_large_failed;
 void VideoLargeFailed() {
   g_large_failed = true;
-  starboard::shared::starboard::media::MimeSupportabilityCache::GetInstance()->ClearCachedMimeSupportabilities();
-  starboard::shared::starboard::media::KeySystemSupportabilityCache::GetInstance()->ClearCache();
+  VideoForgetAnswers();
   SB_LOG(ERROR) << "No videos above 1080p until the next start";
 }
+
+static std::atomic<bool> g_docked;
+void VideoSetDocked(bool docked) {
+  if (g_docked.exchange(docked) != docked) VideoForgetAnswers();
+}
+static int MostLines() { return g_docked ? CurrentSettings().quality_docked : 1080; }
+std::string VideoLimit() { return std::to_string(MostLines()) + (CurrentSettings().quality_docked < 1080 ? " 1" : " 0"); }
 
 bool HardwareVideoSupported(SbMediaVideoCodec codec, int width, int height, int fps) {
   if (codec != kSbMediaVideoCodecVp9 && codec != kSbMediaVideoCodecH264) return false;
@@ -53,6 +65,9 @@ bool SbMediaIsVideoSupported(SbMediaVideoCodec codec, const MimeType*, int profi
   int screen_width = 0, screen_height = 0;
   WindowSize(&screen_width, &screen_height);
   if (height <= width && (width > std::max(screen_width, 1920) || height > std::max(screen_height, 1080))) return false;
+  // Shorts are upright. Wide videos have the name of a larger size than their lines.
+  const int most = MostLines();
+  if (std::min(width, height) > most || std::max(width, height) > (most * 16 + 8) / 9) return false;
   // Zero is "not said".
   return PlatformVideoSupported(codec, width, height, fps) && bitrate <= kSbMediaMaxVideoBitrateInBitsPerSecond &&
          fps <= 60;

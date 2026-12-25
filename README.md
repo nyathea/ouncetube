@@ -15,7 +15,7 @@ A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's officia
   first, as it gets the recording.
 - "Use on-screen keyboard" for a comment, next to YouTube's phone and voice: it opens the
   console's own keyboard.
-- TizenTube: ad blocking, SponsorBlock, DeArrow (off at first), playback speed and more.
+- TizenTube, as [OunceTube Injector](https://github.com/nyathea/OunceTube-Injector): ad blocking, SponsorBlock, DeArrow (off at first), playback speed and more.
 
 ## Installing
 
@@ -27,7 +27,13 @@ It is two files in `switch/ouncetube`: `ouncetube.nro` and `libcobalt.img`. The 
 `content` and `licenses` there are from 0.14.1 and before, and can be deleted. To run
 without TizenTube, put an empty file `no_tizentube` next to them.
 
-Press + to close it and go back to the homebrew menu.
+## Using it
+
+Press the left stick for the settings, which are TizenTube's and some more. In Video Player
+Settings are the highest quality when docked (handheld has up to 1080p) and a sound delay for
+headphones or a TV whose sound is late.
+
+Press + to close OunceTube and go back to the homebrew menu. It asks first.
 
 The touch screen works for taps: on videos, buttons and a video's progress bar.
 
@@ -55,7 +61,7 @@ License, version 3 only (`LICENSE`), without any warranty.
 
 What is in `third_party` keeps its own licenses, which are there with it: Cobalt's
 Starboard, Opus and libvpx (BSD), and the fonts (`LICENSES.txt`). FFmpeg is LGPL 2.1 or
-later and TizenTube GPL-3.0-only; `tools/deps.sh` says where from. The NRO has all of
+later and OunceTube Injector, our TizenTube, GPL-3.0-only; `tools/deps.sh` and `.gitmodules` say where from. The NRO has all of
 these texts inside, in `licenses`.
 
 ## Credits

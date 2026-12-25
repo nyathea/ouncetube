@@ -2,7 +2,7 @@
 
 `./build.sh` builds the package. After that, `make PLATFORM=switch` rebuilds only the
 NRO, in `build/switch/`. `tools/deps.sh` pins what is downloaded to `deps/`; other
-copies work too: `RELEASE` (Cobalt, unpacked), `FFMPEG_SOURCE` and `TIZENTUBE`.
+copies work too: `RELEASE` (Cobalt, unpacked) and `FFMPEG_SOURCE`.
 
 ## Files inside the NRO
 
@@ -11,6 +11,26 @@ licenses are in the NRO, as its RomFS. The Makefile collects them in `build/romf
 wants paths that start with a slash, so it knows them as `/romfs/...`, and
 `src/sb/rom_files.cc` sends those to `romfs:/...`. Nothing can write there. Only
 `libcobalt.img` is a file of its own.
+
+## OunceTube Injector
+
+Our TizenTube has [a repository of its own](https://github.com/nyathea/OunceTube-Injector),
+which is a submodule: `third_party/OunceTube-Injector`. `./build.sh` gets it if the clone does
+not have it, and every build includes what is in that folder.
+
+To change it, commit and push there first, then commit the folder here, which saves the new
+commit. `git submodule update --init` goes back to the commit that this repository names.
+
+## Settings
+
+`src/loader/settings.cc` has the settings that the app needs itself, and saves them in
+`storage/settings`. In the app they are in `mods/ui/ounceTube.js` in OunceTube Injector,
+which asks for them and changes them through the service `com.nyathea.ouncetube.Settings`.
+All count at once except JIT. The files `no_jit` and `jit` come before the setting.
+
+When + is pressed, `src/loader/exit.cc` sends the page the yellow key of a remote, and
+`mods/ui/exitPrompt.js` asks. If there is no page that can ask, or it does not answer in 1.5
+seconds, the app closes at once.
 
 ## Releases
 
@@ -21,9 +41,8 @@ and its zip is on the run's page.
 JIT is on. For a build without it, use `JIT=off ./build.sh` or `make JIT=off`. On the
 console, an empty file `jit` or `no_jit` in `sdmc:/switch/ouncetube/` overrides the build;
 `no_jit` wins. JIT needs kaiHEN 20261127.1 or newer; without it OunceTube runs without JIT.
-The first line of the log says how it was built.
 
-TizenTube is GPL-3.0 and FFmpeg's decoder LGPL-2.1, so
+OunceTube Injector is GPL-3.0 and FFmpeg's decoder LGPL-2.1, so
 who shares a build must also offer their source: `licenses/SOURCES.txt` in the NRO
 says where it is.
 
@@ -46,7 +65,7 @@ image named `ouncevk:latest`, from `switch2/toolchain/Dockerfile` of
 | `RUN=name` | Uses another SD card, so that several can run at once |
 | `FILES=folder` | Uses that in place of `build/romfs` |
 | `H264=1`, `AAC=1` | Allows only that video or sound format |
-| `SIZES=0:3840x2160,8:1920x1080` | Changes the size of the screen: second, size |
+| `SIZES=0:3840x2160,8:1920x1080` | Changes the size of the screen: second, size. A `d` after it means docked, as larger ones always are |
 | `FRAME_MS=200` | Saves pictures more often than each second |
 | `BIG=1`, `BIG=only` | Allows the videos that the console can play, or only 4K |
 | `KEYS=8:A,10:Down/2000` | Presses buttons: second, name, milliseconds |
@@ -76,8 +95,8 @@ HOME Menu comes instead. kaiHEN writes what a program left behind to
 
 ## Undocking
 
-`src/loader/screen.js` is in the NRO's `content/web/debug_backend/` and runs in the page. When the screen gets smaller it changes
-a playing video above 1080p to 1080p, and takes the larger sizes out of the quality menu;
+`src/loader/screen.js` is in the NRO's `content/web/debug_backend/` and runs in the page. When the screen gets smaller, or the
+limit in the settings does, it changes a playing video above that to it, and takes the larger sizes out of the quality menu;
 docked again, both come back.
 
 ## Touch
@@ -134,13 +153,12 @@ the clients, update their versions in `src/loader/drm.js`.
 
 ## TizenTube
 
-It runs in the page from the NRO's `content/web/debug_backend/tizentube.js`. With a file
-`no_tizentube` in `sdmc:/switch/ouncetube/` nothing of it is active. `src/loader/page_script.cc` starts it, and lets it reach
+It runs in the page from the NRO's `content/web/debug_backend/tizentube.js`. With an
+empty file `no_tizentube` next to `libcobalt.img` nothing of it is active. `src/loader/page_script.cc` starts it, and lets it reach
 SponsorBlock's servers, which the page's policy refuses. The addresses there are for
 Cobalt 5.60.2 only; with another build OunceTube runs without it.
 
-`tools/build-tizentube.sh` changes parts of it. DeArrow is ours, `src/tizentube/deArrow.js`,
-as TizenTube's skips every video. It is off until someone turns it on in the settings
+`tools/build-tizentube.sh` builds it. DeArrow is ours, `mods/features/deArrow.js`, as TizenTube's skips every video. It is off until someone turns it on in the settings
 (`deArrow`; TizenTube's `enableDeArrow` is stored as on for people who never saw it work).
 It hides a title or thumbnail until its answer is there, for at most 2.5 seconds, and never
 changes one that YouTube's tile already shows on the screen. Cobalt gives a `background-image`

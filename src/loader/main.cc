@@ -14,6 +14,7 @@
 #include "page_script.h"
 #include "platform.h"
 #include "render_size.h"
+#include "settings.h"
 #include "starboard/common/log.h"
 #include "starboard/event.h"
 #include "starboard/system.h"
@@ -69,6 +70,7 @@ int CobaltMain(int argc, char** argv) {
   if (all.empty()) all.push_back(const_cast<char*>("cobalt"));
   for (char* argument : arguments) all.push_back(argument);
   if (!PlatformInitialize()) return 1;
+  SettingsLoad();
   ForgetStoredSplashScreen();
   const bool jit = CodeMemoryStart();
   SB_LOG(INFO) << "JIT: " << (jit ? "on" : "off");

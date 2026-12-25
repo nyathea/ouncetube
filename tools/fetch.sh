@@ -1,6 +1,6 @@
 #!/bin/sh
-# Gets FFmpeg, TizenTube and Cobalt into deps/, at the versions in tools/deps.sh.
-# What is already there stays.
+# Gets FFmpeg and Cobalt into deps/, at the versions in tools/deps.sh, and the
+# submodule, OunceTube Injector. What is already there stays.
 set -e
 cd "$(dirname "$0")/.."; . tools/deps.sh; mkdir -p deps
 
@@ -12,7 +12,7 @@ checkout() {  # name url commit
   git -C "deps/$1" -c advice.detachedHead=false checkout -q FETCH_HEAD
 }
 checkout FFmpeg "$FFMPEG_URL" "$FFMPEG_COMMIT"
-checkout TizenTube "$TIZENTUBE_URL" "$TIZENTUBE_COMMIT"
+git submodule update --init || { echo "OunceTube Injector is missing. Get OunceTube with git clone, not as a zip." >&2; exit 1; }
 
 if [ "$(cat deps/cobalt/SHA256 2>/dev/null)" != "$COBALT_SHA256" ]; then
   echo "Getting Cobalt"

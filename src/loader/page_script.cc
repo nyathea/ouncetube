@@ -55,7 +55,7 @@ void (*g_thaw)(void* agent, void* state);
 bool (*g_run_script_file)(void* runner, const String& name);
 bool (*g_can_load)(const void* policy, int type, const String& url, bool redirected);
 
-// Someone who does not want TizenTube puts this file next to libcobalt.img.
+// To find out whether a problem is TizenTube's, put this file next to libcobalt.img.
 bool Exists(const char* script) {
   struct stat info;
   if (!strcmp(script, "tizentube.js") && !stat((std::string(PlatformRoot()) + "/no_tizentube").c_str(), &info)) return false;

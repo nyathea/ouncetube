@@ -25,6 +25,7 @@ int main() {
 
   int width = 0, height = 0;
   CHECK(!WindowSize(&width, &height) && !WindowSetSize(3840, 2160));
+  VideoSetDocked(true);  // The settings have other limits for handheld.
   const SbWindow window = SbWindowCreate(nullptr);
   CHECK(SbWindowIsValid(window) && WindowSize(&width, &height) && width == 1920 && height == 1080);
   // As YouTube asks, through the saved answers.

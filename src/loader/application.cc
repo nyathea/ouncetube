@@ -4,8 +4,10 @@
 
 #include <mutex>
 
+#include "exit.h"
 #include "input.h"
 #include "platform.h"
+#include "platform_media.h"
 #include "platform_window.h"
 #include "starboard/common/log.h"
 #include "starboard/common/time.h"
@@ -64,8 +66,9 @@ void CobaltApplication::SendWindowSize(SbWindow window) {
   Inject(new Event(kSbEventTypeWindowSizeChanged, data, &DeleteDestructor<SbEventWindowSizeChangedData>));
 }
 
-void WindowResized(int width, int height) {
+void WindowResized(int width, int height, bool docked) {
   std::lock_guard<std::mutex> lock(g_mutex);
+  VideoSetDocked(docked);
   if (g_application && WindowSetSize(width, height)) g_application->SendWindowSize(CurrentWindow());
 }
 
@@ -85,13 +88,18 @@ void InputUpdate(uint32_t held) {
   std::lock_guard<std::mutex> lock(g_mutex);
   const SbWindow window = CurrentWindow();
   if (!g_application || !SbWindowIsValid(window)) return;
-  // As in other homebrew. A press that began before the window does not count.
-  static uint32_t before = kInputPlus;
-  if (held & ~before & kInputPlus) {
-    SB_LOG(INFO) << "Closing: + was pressed";
-    SbSystemRequestStop(0);
+  static ExitState exit;
+  switch (exit.Update(held & kInputPlus, starboard::CurrentMonotonicTime(), ExitCanAsk(), ExitShown())) {
+    case ExitStep::kNothing: break;
+    case ExitStep::kAsk:
+      ExitAsking();
+      g_application->SendKey(window, kSbKeyYellow, true);
+      g_application->SendKey(window, kSbKeyYellow, false);
+      break;
+    case ExitStep::kClose:
+      SB_LOG(INFO) << "Closing: + was pressed, and the page did not ask";
+      SbSystemRequestStop(0);
   }
-  before = held;
   const int count = state.Update(held, starboard::CurrentMonotonicTime(), events);
   for (int i = 0; i < count; ++i) {
     g_application->SendKey(window, events[i].key, events[i].press);

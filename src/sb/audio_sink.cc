@@ -1,6 +1,7 @@
 // All of Cobalt's audio sinks (the player's and Web Audio's), mixed into the
 // one output. A sink hears that frames are consumed when they have been
-// played, not when they are queued: the video follows that clock.
+// played, not when they are queued: the video follows that clock. With a delay
+// in the settings it hears that later.
 #include <pthread.h>
 #include <string.h>
 
@@ -13,6 +14,7 @@
 
 #include "platform_media.h"
 #include "player_thread.h"
+#include "settings.h"
 #include "starboard/common/log.h"
 #include "starboard/common/time.h"
 #include "starboard/shared/starboard/audio_sink/audio_sink_internal.h"
@@ -66,6 +68,8 @@ class MixerSink : public SbAudioSinkPrivate {
   }
   void Played(int64_t period, int64_t now) {
     int frames = 0;
+    // Half of the buffer has to stay for what comes next.
+    period -= std::min(static_cast<int64_t>(CurrentSettings().sound_delay) * kAudioRate / 1000, int64_t{size_} / 2) / kAudioPeriod;
     while (!queued_.empty() && queued_.front().period <= period) {
       frames += queued_.front().frames;
       queued_.pop_front();

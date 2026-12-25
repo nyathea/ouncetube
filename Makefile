@@ -84,7 +84,7 @@ $B/src/switch/platform.o $B/ouncetube.nacp: build/version
 build/version: FORCE
 	@mkdir -p build
 	@echo $(VERSION) | cmp -s - $@ || echo $(VERSION) > $@
-$B/src/switch/platform.o $B/src/switch/code_memory.o: CXXFLAGS += -DJIT='"$(JIT)"'
+$B/src/switch/code_memory.o: CXXFLAGS += -DJIT='"$(JIT)"'
 $B/src/switch/platform.o $B/src/switch/code_memory.o: $B/jit
 $B/jit: FORCE
 	@mkdir -p $B
@@ -150,10 +150,12 @@ FONTS := sans-serif=4 serif=3 fcc-captions=2 fallback-lang-non-cjk=2 \
 UNPACKED := NotoSansCJK-Regular NotoColorEmoji
 # Run in each page. tizentube.js is built on this computer, not in the container.
 PAGE_SCRIPTS := src/loader/screen.js src/loader/keyboard.js src/loader/drm.js build/tizentube/tizentube.js
-build/tizentube/tizentube.js: tools/build-tizentube.sh src/tizentube/qrImage.js src/tizentube/deArrow.js
+INJECTOR := third_party/OunceTube-Injector
+build/tizentube/tizentube.js: tools/build-tizentube.sh $(shell find $(INJECTOR)/mods -type f -not -path '*/node_modules/*')
 	tools/build-tizentube.sh
 R := build/romfs
 SPLASH := content/web/cobalt/browser/splash_screen
+# SOURCES.txt names the submodule's commit.
 build/romfs.done: Makefile build/version $(PAGE_SCRIPTS) src/loader/offline.js tools/make_splash.py tools/make_sources.py tools/unpack_font.js tools/deps.sh
 	rm -rf $R
 	mkdir -p $R/licenses
@@ -188,12 +190,13 @@ zip:
 	python3 -I tools/make_zip.py dist/ouncetube dist/ouncetube-$(VERSION).zip
 $B/root_test: tests/root_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) tests/root_test.cc tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test $B/microphone_test $B/keyboard_test $B/platform_error_test $B/rom_files_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
+$B/egl_test $B/input_test $B/redact_test $B/size_test $B/storage_test $B/sound_test $B/aac_test $B/clock_test $B/jit_test $B/leave_test $B/microphone_test $B/keyboard_test $B/platform_error_test $B/rom_files_test $B/settings_test: $B/%: tests/%.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
 # With a decoder of its own.
 $B/video_test: tests/video_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o %/linux/video_decoder.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-test: $B/rom_files_test $B/platform_error_test $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
+test: $B/settings_test $B/rom_files_test $B/platform_error_test $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/size_test $B/storage_test
+	$B/settings_test
 	$B/rom_files_test
 	$B/platform_error_test
 	$B/keyboard_test

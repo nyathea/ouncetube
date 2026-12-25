@@ -15,6 +15,7 @@
 
 #include "platform.h"
 #include "platform_egl.h"
+#include "platform_media.h"
 #include "platform_window.h"
 
 namespace {
@@ -24,27 +25,31 @@ constexpr int kMaxWidth = 3840, kMaxHeight = 2160;
 
 void* PlatformOpenWindow(int* width, int* height) {
   // $COBALT_SIZES is a list of second:size, for example "0:3840x2160,8:1920x1080".
+  // A "d" after it means docked, which larger sizes always are.
   *width = 1920;
   *height = 1080;
   const char* text = getenv("COBALT_SIZES");
-  struct Change { double second; int width, height; };
+  struct Change { double second; int width, height; bool docked; };
   std::vector<Change> changes;
   std::stringstream list(text ? text : "");
   for (std::string item; std::getline(list, item, ',');) {
     Change change;
+    change.docked = item.back() == 'd';
     if (sscanf(item.c_str(), "%lf:%dx%d", &change.second, &change.width, &change.height) != 3) continue;
+    if (change.width > 1920) change.docked = true;
     if (change.second > 0) {
       changes.push_back(change);
     } else {
       *width = change.width;
       *height = change.height;
+      VideoSetDocked(change.docked);
     }
   }
   std::thread([changes] {
     const auto begin = std::chrono::steady_clock::now();
     for (const Change& change : changes) {
       std::this_thread::sleep_until(begin + std::chrono::duration<double>(change.second));
-      WindowResized(change.width, change.height);
+      WindowResized(change.width, change.height, change.docked);
     }
   }).detach();
   return const_cast<char*>("window");

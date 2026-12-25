@@ -1,0 +1,4 @@
+[submodule "third_party/OunceTube-Injector"]
+	path = third_party/OunceTube-Injector
+	url = https://github.com/nyathea/OunceTube-Injector.git
+	branch = main

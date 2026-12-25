@@ -19,6 +19,6 @@ void PlatformCreatingContext(bool creating);
 // nullptr. The size is the picture's.
 void* PlatformOpenWindow(int* width, int* height);
 // The platform calls this when the screen has another size, or any time.
-void WindowResized(int width, int height);
+void WindowResized(int width, int height, bool docked);
 // Only the test bed does something here: it keeps some frames as pictures.
 void PlatformFrameDone();

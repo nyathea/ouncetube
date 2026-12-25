@@ -11,6 +11,7 @@
 #include <string>
 
 #include "platform.h"
+#include "settings.h"
 #include "starboard/common/log.h"
 #include "starboard/memory.h"
 
@@ -27,9 +28,10 @@ u64 Info(InfoType type) {
 }  // namespace
 
 bool PlatformCodeWindows(uint64_t* begin, uint64_t* end) {
-  // The build says whether to, and an empty file on the SD card overrides it.
+  // The build says whether to. The settings and empty files on the SD card override it.
   const auto exists = [](const char* name) { return !access((std::string(PlatformRoot()) + name).c_str(), F_OK); };
-  const bool wanted = !exists("/no_jit") && (exists("/jit") || !strcmp(JIT, "on"));
+  const int set = CurrentSettings().jit;
+  const bool wanted = !exists("/no_jit") && (exists("/jit") || (set < 0 ? !strcmp(JIT, "on") : set == 1));
   SB_LOG(INFO) << "JIT: " << (wanted ? "wanted" : "off");
   if (!wanted) return false;
   // Code can be anywhere but in these.
