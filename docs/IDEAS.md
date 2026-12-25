@@ -70,7 +70,7 @@ in the long-press menu, which stay YouTube's.
 
 ### 8. Settings (built)
 
-The highest quality when docked, the sound delay and JIT are in OunceTube Settings, and + asks
+The highest quality when docked and JIT are in OunceTube Settings, and + asks
 before it closes. A page for the buttons was built and removed, as it was not useful. Still open: 120 Hz and the mouse (ideas 15 and 16),
 and the splash screen: YouTube's, none, or an own picture.
 
@@ -85,8 +85,8 @@ text and a shorter limit for it.
 
 `src/sb/audio_sink.cc` mixes all sound itself, so these stay in one place:
 
-- **Sound delay** for Bluetooth headphones and TVs, where the voice comes after the lips.
-  The video follows the clock that this file reports, so reporting later delays the video.
+- **Sound delay** for Bluetooth headphones and TVs was in 0.15.0, and removed as it did not work
+  well on the console. It reported the clock later, which the video follows.
 - **Night mode**: quiet parts louder, loud parts quieter.
 - **Volume boost** for quiet videos, with a limiter so that it does not crackle.
 

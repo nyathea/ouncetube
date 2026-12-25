@@ -23,30 +23,30 @@ int main() {
   CHECK(!system("rm -rf /tmp/settings_test && mkdir /tmp/settings_test"));
   SettingsLoad();
   std::string answer = SettingsMessage("?");
-  CHECK(Has(answer, "max_quality_docked=2160") && Has(answer, "sound_delay=0") && Has(answer, "jit=off") && answer.find("saved") == std::string::npos);
+  CHECK(Has(answer, "max_quality_docked=2160") && Has(answer, "jit=off") && answer.find("saved") == std::string::npos);
   CHECK(system("test -e /tmp/settings_test/storage/settings"));  // Nobody changed anything.
-  for (const char* change : {"max_quality_docked=1440", "sound_delay=350", "jit=on"})
+  for (const char* change : {"max_quality_docked=1440", "jit=on"})
     CHECK(Saved(change) && Has(SettingsMessage("?"), change));
-  for (const char* wrong : {"button_x=ok", "max_quality_handheld=720", "x=1", "=", "x=", "jit=", "sound_delay=501", "sound_delay=-1", "sound_delay=",
-                            "max_quality_docked=1000", "jit=on\nsound_delay=0"})
+  for (const char* wrong : {"button_x=ok", "max_quality_handheld=720", "x=1", "=", "x=", "jit=", "sound_delay=50", "max_quality_docked=-1", "max_quality_docked=",
+                            "max_quality_docked=1000", "jit=on\nmax_quality_docked=720"})
     CHECK(Has(SettingsMessage(wrong), "saved=0"));
   const auto loaded = [&] {  // As at the next start.
     SettingsReplace(usual);
     SettingsLoad();
     const Settings s = CurrentSettings();
-    return s.quality_docked == 1440 && s.sound_delay == 350 && s.jit == 1;
+    return s.quality_docked == 1440 && s.jit == 1;
   };
   CHECK(loaded());
   // A change that was cut off.
   CHECK(!rename("/tmp/settings_test/storage/settings", "/tmp/settings_test/storage/settings.tmp") && loaded() && !system("test -e /tmp/settings_test/storage/settings"));
   // A broken file.
-  CHECK(!system("printf 'abc\\n=\\njit=maybe\\nsound_delay=100\\n\\377\\377' > /tmp/settings_test/storage/settings"));
+  CHECK(!system("printf 'abc\\n=\\njit=maybe\\nsound_delay=100\\nmax_quality_docked=720\\n\\377\\377' > /tmp/settings_test/storage/settings"));
   SettingsLoad();
-  CHECK(CurrentSettings().sound_delay == 100 && CurrentSettings().jit == -1);
+  CHECK(CurrentSettings().quality_docked == 720 && CurrentSettings().jit == -1);
   // It cannot be saved, but counts for now.
   CHECK(!system("rm -rf /tmp/settings_test/storage && touch /tmp/settings_test/storage"));
-  answer = SettingsMessage("sound_delay=50");
-  CHECK(Has(answer, "saved=0") && Has(answer, "sound_delay=50") && !system("rm /tmp/settings_test/storage"));
+  answer = SettingsMessage("max_quality_docked=480");
+  CHECK(Has(answer, "saved=0") && Has(answer, "max_quality_docked=480") && !system("rm /tmp/settings_test/storage"));
 
   // +
   const auto nothing = ExitStep::kNothing, ask = ExitStep::kAsk, close = ExitStep::kClose;

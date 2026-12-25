@@ -39,11 +39,6 @@ bool Set(const std::string& name, const std::string& value, Settings* s) {
     }
     return false;
   }
-  if (name == "sound_delay") {
-    if (!Number(value, &number) || number > 500) return false;
-    s->sound_delay = number;
-    return true;
-  }
   if (name == "jit") {
     if (value != "on" && value != "off") return false;
     s->jit = value == "on";
@@ -55,7 +50,7 @@ bool Set(const std::string& name, const std::string& value, Settings* s) {
 // A line "name=value" for each. JIT has none while nobody chose it.
 std::string Text(const Settings& s) {
   std::stringstream text;
-  text << "max_quality_docked=" << s.quality_docked << "\nsound_delay=" << s.sound_delay << '\n';
+  text << "max_quality_docked=" << s.quality_docked << '\n';
   if (s.jit >= 0) text << "jit=" << (s.jit ? "on" : "off") << '\n';
   return text.str();
 }
@@ -104,6 +99,7 @@ void SettingsLoad() {
     std::stringstream lines(text);
     for (std::string line; std::getline(lines, line);) {
       const size_t equals = line.find('=');
+      if (line.compare(0, 12, "sound_delay=") == 0) continue;  // Only 0.15.0 had it.
       if (equals == std::string::npos || !Set(line.substr(0, equals), line.substr(equals + 1), &s)) SB_LOG(ERROR) << "Not a setting: " << line.substr(0, 60);
     }
   }

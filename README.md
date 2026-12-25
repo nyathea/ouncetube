@@ -33,8 +33,7 @@ without TizenTube, put an empty file `no_tizentube` next to them.
 ## Using it
 
 Press the left stick for the settings, which are TizenTube's and some more. In Video Player
-Settings are the highest quality when docked (handheld has up to 1080p) and a sound delay for
-headphones or a TV whose sound is late.
+Settings is the highest quality when docked (handheld has up to 1080p).
 
 Press + to close OunceTube and go back to the homebrew menu. It asks first.
 

@@ -5,7 +5,6 @@
 
 struct Settings {
   int quality_docked = 2160;  // Lines. Handheld always has 1080, and a TV its own limit.
-  int sound_delay = 0;        // ms
   int jit = -1;               // 1, 0, or -1: as built.
 };
 
