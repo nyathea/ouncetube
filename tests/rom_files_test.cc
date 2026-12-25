@@ -28,5 +28,9 @@ int main() {  // tests/fake/platform.cc has them in /tmp/rom.
   file = SbFileOpen("/tmp/rom/new", kSbFileCreateAlways | kSbFileWrite, nullptr, nullptr);
   struct stat mode;
   CHECK(SbFileIsValid(file) && SbFileClose(file) && !stat("/tmp/rom/new", &mode) && (mode.st_mode & 0600) == 0600);
+  // Cobalt's library is outside, under another name.
+  CHECK(!setenv("TEST_ROOT", "/tmp/rom_files_test", 1) && !system("rm -rf /tmp/rom_files_test && mkdir /tmp/rom_files_test") && stat("/romfs/lib/libcobalt.so", &mode));
+  CHECK(!system("printf library > /tmp/rom_files_test/libcobalt.img") && !stat("/romfs/lib/libcobalt.so", &mode) && mode.st_size == 7);
+  CHECK(stat("/romfs/lib/libcobalt.lz4", &mode) && !unlink("/tmp/rom_files_test/libcobalt.img"));
   puts("rom_files: ok");
 }

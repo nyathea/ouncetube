@@ -77,6 +77,9 @@ log before as `cobalt-previous.log`. `src/loader/redact.cc`
 hides IP addresses, video IDs, the names of video servers, and what follows `?` or `#` in
 links. Logs from 0.12.2 and before still have all of it, so do not post those.
 
+`src/loader/quiet.cc` lists messages of Cobalt that come at every start and mean nothing here.
+They are not in the log.
+
 `Late frame` lines say what the drawing thread did in a frame that came late during a
 video (`src/sb/frame_time.cc`). A long time that is in no listed call means it waited.
 

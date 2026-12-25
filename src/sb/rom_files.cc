@@ -31,6 +31,10 @@ int __wrap_open(const char* path, int flags, ...) {
   }
   return __real_open(RealPath(path).c_str(), flags, mode);
 }
-int __wrap_stat(const char* path, struct stat* info) { return __real_stat(RealPath(path).c_str(), info); }
+int __wrap_stat(const char* path, struct stat* info) {
+  // Cobalt looks whether its library is there, to tell YouTube in the user agent.
+  if (!strcmp(path, ROM_FILES "/lib/libcobalt.so")) return __real_stat((std::string(PlatformRoot()) + "/libcobalt.img").c_str(), info);
+  return __real_stat(RealPath(path).c_str(), info);
+}
 DIR* __wrap_opendir(const char* path) { return __real_opendir(RealPath(path).c_str()); }
 }

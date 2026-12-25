@@ -8,6 +8,7 @@
 #include "code_memory.h"
 #include "platform.h"
 #include "platform_service.h"
+#include "quiet.h"
 #include "redact.h"
 #include "starboard/common/configuration_defaults.h"
 #include "starboard/common/log.h"
@@ -96,11 +97,13 @@ bool SbSystemGetProperty(SbSystemPropertyId id, char* out, int size) {
   return out && starboard::strlcpy(out, value, size) < size;
 }
 
-void SbLogRaw(const char* message) { PlatformLog(RedactLog(message).c_str()); }
+void SbLogRaw(const char* message) {
+  if (IsForLog(message)) PlatformLog(RedactLog(message).c_str());
+}
 void SbLogFlush() {}
-void SbLog(SbLogPriority, const char* message) { PlatformLog(RedactLog(message).c_str()); }
+void SbLog(SbLogPriority, const char* message) { SbLogRaw(message); }
 void SbLogFormat(const char* format, va_list arguments) {
   char text[4096];
   vsnprintf(text, sizeof(text), format, arguments);
-  PlatformLog(RedactLog(text).c_str());
+  SbLogRaw(text);
 }
