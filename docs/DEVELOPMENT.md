@@ -26,11 +26,20 @@ commit. `git submodule update --init` goes back to the commit that this reposito
 `src/loader/settings.cc` has the settings that the app needs itself, and saves them in
 `storage/settings`. In the app they are in `mods/ui/ounceTube.js` in OunceTube Injector,
 which asks for them and changes them through the service `com.nyathea.ouncetube.Settings`.
-All count at once except JIT. The files `no_jit` and `jit` come before the setting.
+All count at once except JIT and 120 Hz. The files `no_jit` and `jit` come before the setting.
 
 When + is pressed, `src/loader/exit.cc` sends the page the yellow key of a remote, and
 `mods/ui/exitPrompt.js` asks. If there is no page that can ask, or it does not answer in 1.5
 seconds, the app closes at once.
+
+## 120 Hz
+
+With the setting, `PlatformOpenWindow` asks the console for 120 Hz, and Cobalt may draw every 6
+ms and not every 16 (`kGraphics120Hz` in `src/sb/system.cc`). The console decides: the log has
+`Screen: 120 Hz` or `60`. The player counts in the rate that the screen really has, so
+that a film with 24 pictures a second shows each for 5 refreshes. Scrolling and other CSS animations get smoother.
+Layout and `requestAnimationFrame` stay at 60 a second, which is fixed in `libcobalt.img`.
+`Frame 600, usually every 8.3 ms` in the log says how often it drew while something moved.
 
 ## Updates
 

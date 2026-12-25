@@ -20,5 +20,8 @@ void PlatformCreatingContext(bool creating);
 void* PlatformOpenWindow(int* width, int* height);
 // The platform calls this when the screen has another size, or any time.
 void WindowResized(int width, int height, bool docked);
-// Only the test bed does something here: it keeps some frames as pictures.
+// Before each frame is shown, on the drawing thread. The test bed keeps some as
+// pictures.
 void PlatformFrameDone();
+// Of the screen now, in Hz: 60, or 120 with HighRefreshRate() where it is possible.
+int PlatformRefreshRate();

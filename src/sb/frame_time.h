@@ -30,3 +30,6 @@ void FrameTimeVideo();  // The frame has a new video picture.
 // Around eglSwapBuffers.
 void FrameTimeSwap();
 void FrameTimeSwapped();
+// The usual time between two frames while something moves, in ms, since the last
+// call. 0 without any.
+float FrameTimeUsual();

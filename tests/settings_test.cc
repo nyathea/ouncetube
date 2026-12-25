@@ -7,7 +7,9 @@
 #include "exit.h"
 #include "platform_media.h"
 #include "platform_window.h"
+#include "starboard/extension/graphics.h"
 #include "starboard/player.h"
+#include "starboard/system.h"
 
 #define CHECK(c) do { if (!(c)) { printf("FAILED line %d: %s\n", __LINE__, #c); return 1; } } while (0)
 
@@ -23,12 +25,12 @@ int main() {
   CHECK(!system("rm -rf /tmp/settings_test && mkdir /tmp/settings_test"));
   SettingsLoad();
   std::string answer = SettingsMessage("?");
-  CHECK(Has(answer, "max_quality_docked=2160") && Has(answer, "sound_delay=0") && Has(answer, "jit=off") && answer.find("saved") == std::string::npos);
+  CHECK(Has(answer, "max_quality_docked=2160") && Has(answer, "sound_delay=0") && Has(answer, "jit=off") && Has(answer, "120hz=off") && answer.find("saved") == std::string::npos);
   CHECK(system("test -e /tmp/settings_test/storage/settings"));  // Nobody changed anything.
-  for (const char* change : {"max_quality_docked=1440", "sound_delay=350", "jit=on"})
+  for (const char* change : {"max_quality_docked=1440", "sound_delay=350", "jit=on", "120hz=on"})
     CHECK(Saved(change) && Has(SettingsMessage("?"), change));
   for (const char* wrong : {"button_x=ok", "max_quality_handheld=720", "x=1", "=", "x=", "jit=", "sound_delay=501", "sound_delay=-1", "sound_delay=",
-                            "max_quality_docked=1000", "jit=on\nsound_delay=0"})
+                            "max_quality_docked=1000", "120hz=yes", "jit=on\nsound_delay=0"})
     CHECK(Has(SettingsMessage(wrong), "saved=0"));
   const auto loaded = [&] {  // As at the next start.
     SettingsReplace(usual);
@@ -36,7 +38,10 @@ int main() {
     const Settings s = CurrentSettings();
     return s.quality_docked == 1440 && s.sound_delay == 350 && s.jit == 1;
   };
-  CHECK(loaded());
+  CHECK(!HighRefreshRate() && !SbSystemGetExtension(kCobaltExtensionGraphicsName));  // Not before the next start.
+  CHECK(loaded() && CurrentSettings().hz120 && HighRefreshRate());
+  const auto* graphics = static_cast<const CobaltExtensionGraphicsApi*>(SbSystemGetExtension(kCobaltExtensionGraphicsName));
+  CHECK(graphics && graphics->GetMinimumFrameIntervalInMilliseconds() == 6 && graphics->GetMaximumFrameIntervalInMilliseconds() < 0);
   // A change that was cut off.
   CHECK(!rename("/tmp/settings_test/storage/settings", "/tmp/settings_test/storage/settings.tmp") && loaded() && !system("test -e /tmp/settings_test/storage/settings"));
   // A broken file.

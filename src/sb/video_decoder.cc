@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "avc.h"
+#include "platform.h"
 #include "platform_media.h"
 #include "player_thread.h"
 #include "starboard/common/log.h"
@@ -431,7 +432,7 @@ class HardwareVideoDecoder::Algorithm : public starboard::shared::starboard::pla
 
  private:
   HardwareVideoDecoder* const decoder_;
-  starboard::shared::starboard::player::filter::VideoRenderAlgorithmImpl cobalt_{[] { return 60.0; }};
+  starboard::shared::starboard::player::filter::VideoRenderAlgorithmImpl cobalt_{[] { return static_cast<double>(PlatformRefreshRate()); }};
 };
 
 std::unique_ptr<starboard::shared::starboard::player::filter::VideoRenderAlgorithm>

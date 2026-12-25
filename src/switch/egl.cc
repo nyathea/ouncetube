@@ -2,8 +2,12 @@
 #include <GLES2/gl2.h>
 #include <switch.h>
 
+#include <atomic>
+
 #include "platform.h"
 #include "platform_egl.h"
+#include "settings.h"
+#include "starboard/common/log.h"
 
 EGLDisplay PlatformEglDisplay() { return eglGetDisplay(EGL_DEFAULT_DISPLAY); }
 EGLSurface PlatformEglSurface(EGLDisplay display, EGLConfig config, void* window, const EGLint* attributes) {
@@ -13,7 +17,27 @@ EGLBoolean PlatformEglChooseConfig(EGLDisplay display, const EGLint* attributes,
                                    EGLint* count) {
   return eglChooseConfig(display, attributes, configs, size, count);
 }
-void PlatformFrameDone() {}
+
+static std::atomic<int> g_refresh_rate{60};
+int PlatformRefreshRate() { return g_refresh_rate; }
+
+// The console decides about 120 Hz after the first frames, and again when it
+// enters or leaves the dock.
+void PlatformFrameDone() {
+  static int frames = 0;
+  static bool told = false;
+  if (!HighRefreshRate() || (frames < 10 && ++frames < 10)) return;  // The driver is still opening the screen.
+  u16 numerator = 1, denominator = 60;
+  if (R_FAILED(nwindowGetPresentInterval(nwindowGetDefault(), &numerator, &denominator)) || !numerator) return;
+  const int rate = denominator / numerator;
+  if (rate < 30 || (g_refresh_rate.exchange(rate) == rate && told)) return;
+  told = true;
+  Vi2Display* display = nullptr;
+  u32 hz = 0;
+  bool vrr = false;
+  if (R_SUCCEEDED(nwindowGetVi2Display(nwindowGetDefault(), &display))) vi2QueryDisplayRefreshRate(display, &hz, &vrr);
+  SB_LOG(INFO) << "Screen: " << rate << " Hz (" << hz << (vrr ? ", variable)" : ", fixed)");
+}
 
 // The driver replaces the pictures of a window that changed only after it has
 // shown one, and EGL reports that with the next one drawn. These are black.

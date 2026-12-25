@@ -6,6 +6,7 @@
 #include <string.h>
 #include <sys/stat.h>
 
+#include <atomic>
 #include <mutex>
 #include <sstream>
 
@@ -18,6 +19,7 @@
 namespace {
 std::mutex g_mutex, g_file_mutex;
 Settings g_settings;
+std::atomic<bool> g_high_refresh_rate;
 
 std::string Folder() { return std::string(PlatformRoot()) + "/storage"; }
 std::string Path() { return Folder() + "/settings"; }
@@ -49,13 +51,18 @@ bool Set(const std::string& name, const std::string& value, Settings* s) {
     s->jit = value == "on";
     return true;
   }
+  if (name == "120hz") {
+    if (value != "on" && value != "off") return false;
+    s->hz120 = value == "on";
+    return true;
+  }
   return false;
 }
 
 // A line "name=value" for each. JIT has none while nobody chose it.
 std::string Text(const Settings& s) {
   std::stringstream text;
-  text << "max_quality_docked=" << s.quality_docked << "\nsound_delay=" << s.sound_delay << '\n';
+  text << "max_quality_docked=" << s.quality_docked << "\nsound_delay=" << s.sound_delay << "\n120hz=" << (s.hz120 ? "on" : "off") << '\n';
   if (s.jit >= 0) text << "jit=" << (s.jit ? "on" : "off") << '\n';
   return text.str();
 }
@@ -83,6 +90,8 @@ void SettingsReplace(const Settings& settings) {
   g_settings = settings;
 }
 
+bool HighRefreshRate() { return g_high_refresh_rate; }
+
 std::string SettingsMessage(const std::string& message) {
   std::string answer;
   const size_t equals = message.find('=');
@@ -108,6 +117,7 @@ void SettingsLoad() {
     }
   }
   SettingsReplace(s);
+  g_high_refresh_rate = s.hz120;
   std::string text = Text(s);
   for (char& c : text)
     if (c == '\n') c = ' ';

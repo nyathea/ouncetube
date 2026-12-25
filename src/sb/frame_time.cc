@@ -3,19 +3,21 @@
 #include <stdio.h>
 
 #include <algorithm>
+#include <vector>
 
+#include "platform.h"
 #include "starboard/common/log.h"
 #include "starboard/common/time.h"
 
 thread_local FrameTime g_frame_time;
 
 namespace {
-constexpr int64_t kLate = 28000;   // More than one 60 Hz period.
 constexpr int64_t kIdle = 500000;  // Cobalt draws only when something changes.
 constexpr int kMaxLines = 300;
 
 thread_local int64_t t_swap, t_swapped, t_cpu, t_video;
 thread_local int t_lines;
+thread_local std::vector<int> t_periods;
 }  // namespace
 
 FrameTimer::FrameTimer(int64_t* total) : total_(total), start_(starboard::CurrentMonotonicTime()) {}
@@ -29,7 +31,9 @@ void FrameTimeSwapped() {
   const int64_t now = starboard::CurrentMonotonicTime(), cpu = starboard::CurrentMonotonicThreadTime();
   const int64_t period = now - t_swapped;
   const FrameTime& f = g_frame_time;
-  if (t_swapped && period > kLate && period < kIdle && now - t_video < kIdle && t_lines < kMaxLines) {
+  const int64_t late = 1'700'000 / PlatformRefreshRate();  // More than one refresh.
+  if (t_swapped && period < 100000 && t_periods.size() < 1000) t_periods.push_back(static_cast<int>(period));
+  if (t_swapped && period > late && period < kIdle && now - t_video < kIdle && t_lines < kMaxLines) {
     ++t_lines;
     char text[400];
     snprintf(text, sizeof(text),
@@ -43,4 +47,13 @@ void FrameTimeSwapped() {
   g_frame_time = {};
   t_swapped = now;
   t_cpu = cpu;
+}
+
+float FrameTimeUsual() {
+  if (t_periods.empty()) return 0;
+  const auto middle = t_periods.begin() + t_periods.size() / 2;
+  std::nth_element(t_periods.begin(), middle, t_periods.end());
+  const float usual = *middle / 1e3f;
+  t_periods.clear();
+  return usual;
 }

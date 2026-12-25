@@ -10,10 +10,12 @@
 #include "platform_service.h"
 #include "quiet.h"
 #include "redact.h"
+#include "settings.h"
 #include "starboard/common/configuration_defaults.h"
 #include "starboard/common/log.h"
 #include "starboard/common/string.h"
 #include "starboard/extension/configuration.h"
+#include "starboard/extension/graphics.h"
 #include "starboard/extension/platform_service.h"
 #include "starboard/log.h"
 #include "starboard/shared/starboard/get_home_directory.h"
@@ -43,6 +45,11 @@ const CobaltExtensionConfigurationApi kConfiguration = {
     &d::CobaltFallbackSplashScreenTopicsDefault, &d::CobaltCanStoreCompiledJavascriptDefault,
 };
 
+// Without this Cobalt draws at most every 16 ms. Its timer is up to 1 ms late,
+// so this is well below the 8.3 ms of 120 Hz, and the screen makes it wait for
+// the rest. -1 is "only changes".
+const CobaltExtensionGraphicsApi kGraphics120Hz = {kCobaltExtensionGraphicsName, 2, [] { return -1.0f; }, [] { return 6.0f; }};
+
 bool MakeDirectory(const std::string& path) {
   struct stat info;
   return !stat(path.c_str(), &info) ? S_ISDIR(info.st_mode) : !mkdir(path.c_str(), 0700);
@@ -58,6 +65,7 @@ bool GetHomeDirectory(char* out, int size) {
 
 const void* SbSystemGetExtension(const char* name) {
   if (!strcmp(name, kCobaltExtensionConfigurationName)) return &kConfiguration;
+  if (!strcmp(name, kCobaltExtensionGraphicsName)) return HighRefreshRate() ? &kGraphics120Hz : nullptr;
   if (!strcmp(name, kCobaltExtensionPlatformServiceName)) return PlatformServiceExtension();
   return nullptr;
 }

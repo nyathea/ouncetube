@@ -66,7 +66,8 @@ EGLBoolean SwapBuffers(EGLDisplay display, EGLSurface surface) {
   const EGLBoolean ok = eglSwapBuffers(display, surface);
   FrameTimeSwapped();
   if (!ok) SB_LOG(ERROR) << "eglSwapBuffers failed at frame " << frame;
-  if (frame <= 3 || frame % 600 == 0) SB_LOG(INFO) << "Frame " << frame;
+  if (frame <= 3) SB_LOG(INFO) << "Frame " << frame;
+  if (frame % 600 == 0) SB_LOG(INFO) << "Frame " << frame << ", usually every " << FrameTimeUsual() << " ms";
   return ok;
 }
 

@@ -23,6 +23,7 @@
 #include "leave.h"
 #include "memory.h"
 #include "platform_media.h"
+#include "settings.h"
 #include "show_keyboard.h"
 #include "starboard/common/log.h"
 #include "starboard/thread.h"
@@ -312,6 +313,10 @@ void* PlatformOpenWindow(int* width, int* height) {
     if (R_FAILED(rc)) {
       SB_LOG(ERROR) << "nwindowSetModeDimensions: " << 2000 + R_MODULE(rc) << "-" << R_DESCRIPTION(rc);
       nwindowSetDimensions(nwindowGetDefault(), kHandheldWidth, kHandheldHeight);
+    }
+    if (HighRefreshRate()) {  // Each refresh gets a frame, at the highest rate that there is.
+      rc = nwindowSetFrameRates(nwindowGetDefault(), 0, 0, true);
+      if (R_FAILED(rc)) SB_LOG(ERROR) << "nwindowSetFrameRates: " << 2000 + R_MODULE(rc) << "-" << R_DESCRIPTION(rc);
     }
   }
   const bool docked = appletGetOperationMode() == AppletOperationMode_Console;

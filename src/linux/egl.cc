@@ -77,6 +77,11 @@ EGLBoolean PlatformEglChooseConfig(EGLDisplay display, const EGLint* attributes,
   return eglChooseConfig(display, all.data(), configs, size, count);
 }
 
+int PlatformRefreshRate() {
+  static const int rate = getenv("COBALT_HZ") ? atoi(getenv("COBALT_HZ")) : 60;
+  return rate;
+}
+
 void PlatformFrameDone() {
   // Cobalt draws only when something changes. Keep the latest frame; a thread
   // writes it each second, if it is new, with the time in its name.
