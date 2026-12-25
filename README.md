@@ -2,43 +2,34 @@
 
 # OunceTube
 
-A YouTube Smart TV client for a Switch 2 using kaiHEN. It runs YouTube's official Cobalt
+A YouTube TV client for a Switch 2 using kaiHEN. It runs YouTube's official Cobalt
 25 LTS (`libcobalt.so`, Evergreen arm64) as homebrew, with a loader and a Starboard
 15 port. Not made or endorsed by Google or Nintendo.
 
 - 4K when docked, if the TV and the console's TV settings have it, and 1080p handheld;
   a playing video changes with it;
 - VP9 up to 4K30 or 1440p60, and H.264 up to 1080p60, SDR, on the video hardware; Opus and
-  AAC sound;
-  live streams.
-- Voice search with the console's microphone: the button next to the search bar. YouTube asks
-  first, as it gets the recording.
-- "Use on-screen keyboard" for a comment, next to YouTube's phone and voice: it opens the
-  console's own keyboard.
+  AAC sound.
+- Voice search with the console's microphone
+- "Use on-screen keyboard" for a comment.
 - TizenTube, as [OunceTube Injector](https://github.com/nyathea/OunceTube-Injector): ad blocking, SponsorBlock, DeArrow (off at first), playback speed and more.
 
 ## Installing
 
 Unpack the zip from [Releases](https://github.com/nyathea/ouncetube/releases) onto the
-root of the SD card, then start OunceTube from the homebrew menu. The sign-in stays when
-you do the same with a newer version.
+root of the SD card, then start OunceTube from the homebrew menu.
 
 From 0.15.0 on it updates itself: it asks GitHub for a newer version when it starts, tells
 you, and installs it if you want. "Check for updates" is also at the end of the settings.
 
-It is two files in `switch/ouncetube`: `ouncetube.nro` and `libcobalt.img`. The folders
-`content` and `licenses` there are from 0.14.1 and before, and can be deleted. To run
-without TizenTube, put an empty file `no_tizentube` next to them.
+It is two files in `switch/ouncetube`: `ouncetube.nro` and `libcobalt.img`.
 
 ## Using it
 
-Press the left stick for the settings, which are TizenTube's and some more. In Video Player
-Settings is the highest quality when docked (handheld has up to 1080p).
+Press the left stick for the settings, which are TizenTube's and some more.
 
 Press + to close OunceTube and go back to the homebrew menu, or to the HOME Menu if a
 forwarder started it. It asks first.
-
-The touch screen works for taps: on videos, buttons and a video's progress bar.
 
 ## Building
 
