@@ -1,5 +1,6 @@
 // Switch 2: heap, log, crash report, code mapping, and the screen thread.
 #include "platform.h"
+#include "platform_background.h"
 #include "platform_window.h"
 
 #include <pthread.h>
@@ -16,6 +17,7 @@
 #include <string>
 #include <vector>
 
+#include "background.h"
 #include "find_root.h"
 #include "forwarder.h"
 #include "image.h"
@@ -92,6 +94,15 @@ void LogConsole() {
   SB_LOG(INFO) << "Firmware " << version
                << ", " << (hosversionIsKaiHEN() ? "kaiHEN" : "not kaiHEN") << ", loader: "
                << (loader.empty() ? "no name" : loader);
+}
+
+// The console suspends the app behind the HOME Menu, and while it sleeps. With
+// background play on, the plugin has the sound then.
+void LogSuspended() {
+  static u64 last;
+  const u64 now = armGetSystemTick(), ms = armTicksToNs(now - last) / 1'000'000;
+  if (last && ms > 1000) SB_LOG(INFO) << "Stood still for " << ms << " ms: the HOME Menu, sleep or the keyboard";
+  last = now;
 }
 
 uint32_t ReadController(PadState* pad) {
@@ -378,7 +389,9 @@ static bool LoaderEnds() {
   g_watched = R_SUCCEEDED(threadCreate(&g_watchdog, Watch, nullptr, nullptr, 0x4000, 0x2B, -2)) &&
               R_SUCCEEDED(threadStart(&g_watchdog));
   pthread_join(cobalt, nullptr);
+  BackgroundLeave(!UpdateRestart());
   const int left = LeaveEndThreads(1'000'000);
+  PlatformPluginClose();  // The menu runs in this process, and would keep them.
   const bool home = LoaderEnds() && !UpdateRestart();
   SB_LOG(INFO) << "Back to the " << (home ? "HOME Menu, " : "homebrew menu, ") << left << " threads left";
   MemoryReleaseAll();
@@ -489,6 +502,7 @@ int main(int argc, char** argv) {
     }
     if (g_display == kGiven) {
       if (g_finished) Leave(thread);  // The user chose to exit.
+      LogSuspended();
       std::string typed;
       if (KeyboardWanted(&typed)) {
         InputUpdate(0);
@@ -524,6 +538,9 @@ int main(int argc, char** argv) {
     }
     consoleUpdate(nullptr);
   }
+  // The console wants it to end: closed in the HOME Menu, or for a game.
+  SB_LOG(INFO) << "Closed by the console";
+  BackgroundLeave(!UpdateRestart());
   {
     std::lock_guard<std::mutex> lock(g_log_mutex);
     SaveLog();

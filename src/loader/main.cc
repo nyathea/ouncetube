@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "application.h"
+#include "background.h"
 #include "code_memory.h"
 #include "image.h"
 #include "page_script.h"
@@ -72,6 +73,7 @@ int CobaltMain(int argc, char** argv) {
   for (char* argument : arguments) all.push_back(argument);
   if (!PlatformInitialize()) return 1;
   SettingsLoad();
+  BackgroundStart();
   ForgetStoredSplashScreen();
   const bool jit = CodeMemoryStart();
   SB_LOG(INFO) << "JIT: " << (jit ? "on" : "off");
@@ -80,6 +82,8 @@ int CobaltMain(int argc, char** argv) {
   static char one_thread[] = "--v8_flags=--single-threaded-gc";
   if (jit) all.push_back(one_thread);
   all.push_back(PageScriptExists() ? no_server : no_debugger);
+  std::string url = BackgroundUrl();
+  if (!url.empty()) all.push_back(&(url = "--url=" + url)[0]);
   int result;
   {
     CobaltApplication application(SbEventHandle);

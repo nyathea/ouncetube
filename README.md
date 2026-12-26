@@ -12,6 +12,7 @@ A YouTube TV client for a Switch 2 using kaiHEN. It runs YouTube's official Coba
   AAC sound.
 - Voice search with the console's microphone
 - "Use on-screen keyboard" for a comment.
+- Background play: the sound goes on in the HOME Menu and after you close OunceTube (off at first).
 - TizenTube, as [OunceTube Injector](https://github.com/nyathea/OunceTube-Injector): ad blocking, SponsorBlock, DeArrow (off at first), playback speed and more.
 
 ## Installing
@@ -30,6 +31,10 @@ Press the left stick for the settings, which are TizenTube's and some more.
 
 Press + to close OunceTube and go back to the homebrew menu, or to the HOME Menu if a
 forwarder started it. It asks first.
+
+Background play is in the settings under Miscellaneous. It installs a kaiHEN plugin and an
+[Ultrahand](https://github.com/ppkantorski/Ultrahand-Overlay) overlay with the controls, and
+removes both when you turn it off. It plays as a guest, so not private videos or films.
 
 ## Building
 
@@ -55,7 +60,7 @@ License, version 3 only (`LICENSE`), without any warranty.
 
 What is in `third_party` keeps its own licenses, which are there with it: Cobalt's
 Starboard, Opus and libvpx (BSD), and the fonts (`LICENSES.txt`). FFmpeg is LGPL 2.1 or
-later and OunceTube Injector, our TizenTube, GPL-3.0-only; `tools/deps.sh` and `.gitmodules` say where from. The NRO has all of
+later, libultrahand in the overlay GPL 2 or later, and OunceTube Injector, our TizenTube, GPL-3.0-only; `tools/deps.sh` and `.gitmodules` say where from. The NRO has all of
 these texts inside, in `licenses`.
 
 ## Credits

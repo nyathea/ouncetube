@@ -12,6 +12,7 @@
 #include <mutex>
 #include <vector>
 
+#include "audio_output.h"
 #include "platform_media.h"
 #include "player_thread.h"
 #include "starboard/common/log.h"
@@ -26,6 +27,8 @@ std::mutex& g_mutex = *new std::mutex;  // The list, and every call into a sink'
 std::condition_variable& g_changed = *new std::condition_variable;
 std::vector<MixerSink*>& g_sinks = *new std::vector<MixerSink*>;
 bool g_started, g_failed, g_stop;
+int g_changes;  // Of the sinks.
+std::atomic<bool> g_silent;
 pthread_t g_thread;
 
 class MixerSink : public SbAudioSinkPrivate {
@@ -36,24 +39,29 @@ class MixerSink : public SbAudioSinkPrivate {
         context_(context) {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_sinks.push_back(this);
+    ++g_changes;
     g_changed.notify_one();
   }
   ~MixerSink() override {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_sinks.erase(std::find(g_sinks.begin(), g_sinks.end(), this));
+    ++g_changes;
   }
   bool IsType(Type* type) override { return type == type_; }
   void SetPlaybackRate(double rate) override { paused_ = rate == 0.0; }
   void SetVolume(double volume) override { volume_ = static_cast<float>(volume); }
 
-  // Both with g_mutex, on the mixer's thread.
-  void Mix(int64_t period, float* out) {
-    if (paused_) return;
+  // Both with g_mutex, on the mixer's thread. False: nothing was there. `runs_short`: it has little more, or not a whole
+  // period yet. Half a period would put all that follows behind the time.
+  bool Mix(int64_t period, float* out, bool* runs_short) {
+    if (paused_) return false;
     int available = 0, offset = 0;
     bool playing = false, ended = false;
     status_(&available, &offset, &playing, &ended, context_);
     const int frames = std::min(kAudioPeriod, available - queued_frames_);
-    if (!playing || frames <= 0) return;
+    if (!playing) return false;
+    *runs_short |= !ended && available < kAudioPeriod * AudioOutputPeriods();
+    if (frames <= 0 || (frames < kAudioPeriod && !ended && queued_frames_)) return false;
     const float volume = volume_;
     int at = (offset + queued_frames_) % size_;
     for (int i = 0; i < frames; ++i) {
@@ -64,6 +72,7 @@ class MixerSink : public SbAudioSinkPrivate {
     }
     queued_.push_back({period, frames});
     queued_frames_ += frames;
+    return true;
   }
   void Played(int64_t period, int64_t now) {
     int frames = 0;
@@ -93,30 +102,47 @@ class MixerSink : public SbAudioSinkPrivate {
 void* RunMixer(void*) {
   pthread_setname_np(pthread_self(), "audio_mixer");
   int64_t next = 0, played = 0;  // Periods.
+  int mixed = -1;  // g_changes, if `samples` is what these sinks have for `next`, and waits.
+  bool runs_short = false;
   std::vector<float> mix(kAudioPeriod * 2);
   std::vector<int16_t> samples(kAudioPeriod * 2);
   for (;;) {
     if (next == played) {
       std::unique_lock<std::mutex> lock(g_mutex);
+      if (!g_stop && g_sinks.empty()) {
+        lock.unlock();
+        AudioOutputRest();
+        lock.lock();
+      }
       g_changed.wait(lock, [] { return g_stop || !g_sinks.empty(); });
     }
     {
       std::lock_guard<std::mutex> lock(g_mutex);
       if (g_stop) return nullptr;
     }
-    while (next - played < kAudioPeriods) {
-      std::fill(mix.begin(), mix.end(), 0.0f);
+    while (next - played < AudioOutputPeriods()) {
+      bool sounds = false;
       {
         std::lock_guard<std::mutex> lock(g_mutex);
         if (g_sinks.empty()) break;
-        for (MixerSink* sink : g_sinks) sink->Mix(next, mix.data());
+        if (mixed != g_changes) {
+          std::fill(mix.begin(), mix.end(), 0.0f);
+          runs_short = false;
+          for (MixerSink* sink : g_sinks) sounds |= sink->Mix(next, mix.data(), &runs_short);
+          if (!sounds && runs_short && next != played) break;
+          mixed = g_changes;
+          for (size_t i = 0; i < mix.size(); ++i)
+            samples[i] = g_silent ? 0 : static_cast<int16_t>(std::max(-1.0f, std::min(1.0f, mix[i])) * 32767.0f);
+        } else {
+          sounds = true;
+        }
       }
-      for (size_t i = 0; i < mix.size(); ++i)
-        samples[i] = static_cast<int16_t>(std::max(-1.0f, std::min(1.0f, mix[i])) * 32767.0f);
-      if (!PlatformAudioPlay(samples.data())) break;
+      const bool taken = AudioOutputPlay(samples.data(), sounds, runs_short);
+      if (taken || !sounds) mixed = -1;  // Silence need not wait.
+      if (!taken) break;
       ++next;
     }
-    const int count = PlatformAudioWait();
+    const int count = AudioOutputWait();
     if (count <= 0) continue;
     played = std::min(next, played + count);
     const int64_t now = starboard::CurrentMonotonicTime();
@@ -139,9 +165,8 @@ class MixerType : public SbAudioSinkPrivate::Type {
     {
       std::lock_guard<std::mutex> lock(g_mutex);
       if (!g_started && !g_failed) {
-        g_started = PlatformAudioOpen() && !PlayerThreadCreate(&g_thread, nullptr, RunMixer, nullptr);
+        g_started = AudioOutputOpen() && !PlayerThreadCreate(&g_thread, nullptr, RunMixer, nullptr);
         g_failed = !g_started;
-        SB_LOG(INFO) << "Audio output: " << (g_started ? "ok" : "FAILED");
       }
       if (g_failed) return kSbAudioSinkInvalid;  // The silent stub takes over.
     }
@@ -169,9 +194,11 @@ void SbAudioSinkPrivate::PlatformTearDown() {
     g_changed.notify_one();
   }
   pthread_join(g_thread, nullptr);
-  PlatformAudioClose();
+  AudioOutputClose();
   g_started = g_stop = false;
 }
+
+void AudioSilent() { g_silent = true; }
 
 int SbAudioSinkGetMaxChannels() { return 2; }
 int SbAudioSinkGetNearestSupportedSampleFrequency(int) { return kAudioRate; }

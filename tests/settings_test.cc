@@ -25,18 +25,18 @@ int main() {
   CHECK(!system("rm -rf /tmp/settings_test && mkdir /tmp/settings_test"));
   SettingsLoad();
   std::string answer = SettingsMessage("?");
-  CHECK(Has(answer, "max_quality_docked=2160") && Has(answer, "jit=off") && Has(answer, "120hz=off") && answer.find("saved") == std::string::npos);
+  CHECK(Has(answer, "max_quality_docked=2160") && Has(answer, "jit=off") && Has(answer, "120hz=off") && Has(answer, "background_play=off") && Has(answer, "background_resume=video") && answer.find("saved") == std::string::npos);
   CHECK(system("test -e /tmp/settings_test/storage/settings"));  // Nobody changed anything.
-  for (const char* change : {"max_quality_docked=1440", "jit=on", "120hz=on"})
+  for (const char* change : {"max_quality_docked=1440", "jit=on", "120hz=on", "background_resume=mini"})
     CHECK(Saved(change) && Has(SettingsMessage("?"), change));
   for (const char* wrong : {"button_x=ok", "max_quality_handheld=720", "x=1", "=", "x=", "jit=", "sound_delay=50", "max_quality_docked=-1", "max_quality_docked=",
-                            "max_quality_docked=1000", "120hz=yes", "jit=on\n120hz=on"})
+                            "max_quality_docked=1000", "120hz=yes", "background_play=1", "background_resume=on", "jit=on\n120hz=on"})
     CHECK(Has(SettingsMessage(wrong), "saved=0"));
   const auto loaded = [&] {  // As at the next start.
     SettingsReplace(usual);
     SettingsLoad();
     const Settings s = CurrentSettings();
-    return s.quality_docked == 1440 && s.jit == 1;
+    return s.quality_docked == 1440 && s.jit == 1 && s.background_resume == BackgroundResume::kMini;
   };
   CHECK(!HighRefreshRate() && !SbSystemGetExtension(kCobaltExtensionGraphicsName));  // Not before the next start.
   CHECK(loaded() && CurrentSettings().hz120 && HighRefreshRate());

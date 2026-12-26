@@ -13,6 +13,9 @@ OunceTube Injector, GPL-3.0-only: https://github.com/nyathea/OunceTube-Injector/
 FFmpeg (its AAC decoder), LGPL-2.1-or-later: {deps['FFMPEG_URL']}/tree/{deps['FFMPEG_COMMIT']}
 Cobalt, BSD: https://github.com/youtube/cobalt, unchanged code from
   {deps['COBALT_URL']}
+libultrahand (in the overlay), GPL-2.0-or-later, with libtesla by WerWolv: {deps['ULTRAHAND_URL']}/tree/{deps['ULTRAHAND_COMMIT']}
+libkaihen, ISC: third_party/libkaihen in OunceTube's source, from https://github.com/ouncebrew/kaihen
+stb_image, MIT: third_party/stb in OunceTube's source, from https://github.com/nothings/stb
 Opus, BSD: third_party/opus in OunceTube's source.
 curl 7.69.1, curl license, and zlib, from devkitPro: https://github.com/devkitPro/pacman-packages
 libounce, ISC, and OunceVK, MIT: https://github.com/ouncebrew""")

@@ -1,7 +1,10 @@
 #include "decode_target.h"
 
 #include <GLES2/gl2.h>
+#include <arm_neon.h>
 #include <string.h>
+
+#include <algorithm>
 
 #include "frame_time.h"
 
@@ -64,6 +67,25 @@ void UpdateInContext(void* context) {
   glBindTexture(GL_TEXTURE_2D, bound);
 }
 }  // namespace
+
+void Nv12Mix(const Nv12Frame* from, const Nv12Frame& to, int part, Nv12Frame* mixed) {
+  const auto mix = [part](const uint8_t* a, uint8_t black, const uint8_t* b, uint8_t* out, size_t size) {
+    const uint8_t to_part = static_cast<uint8_t>(std::clamp(part, 0, 255)), from_part = 255 - to_part;
+    const uint8x16_t none = vdupq_n_u8(black);
+    const uint8x8_t from_parts = vdup_n_u8(from_part), to_parts = vdup_n_u8(to_part);
+    size_t i = 0;
+    for (; i + 16 <= size; i += 16) {
+      const uint8x16_t x = a ? vld1q_u8(a + i) : none, y = vld1q_u8(b + i);
+      const uint16x8_t low = vmlal_u8(vmull_u8(vget_low_u8(x), from_parts), vget_low_u8(y), to_parts);
+      const uint16x8_t high = vmlal_u8(vmull_u8(vget_high_u8(x), from_parts), vget_high_u8(y), to_parts);
+      vst1q_u8(out + i, vcombine_u8(vraddhn_u16(low, vrshrq_n_u16(low, 8)), vraddhn_u16(high, vrshrq_n_u16(high, 8))));  // By 255.
+    }
+    for (; i < size; ++i) out[i] = static_cast<uint8_t>(((a ? a[i] : black) * from_part + b[i] * to_part + 127) / 255);
+  };
+  const size_t luma = static_cast<size_t>(to.stride) * to.height, chroma = static_cast<size_t>(to.stride) * ((to.height + 1) / 2);
+  mix(from ? from->y() : nullptr, 16, to.y(), mixed->y(), luma);
+  mix(from ? from->uv() : nullptr, 128, to.uv(), mixed->uv(), chroma);
+}
 
 SbDecodeTarget DecodeTargetUpdate(SbDecodeTargetGraphicsContextProvider* provider, const Nv12Frame& frame,
                                   SbDecodeTarget target) {

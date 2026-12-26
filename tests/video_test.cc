@@ -141,6 +141,70 @@ struct Clock : starboard::shared::starboard::player::filter::MediaTimeProvider {
   int64_t time = 0;
 };
 
+// The app comes back, and the background player is the one that is heard. The video races to where that is, and only
+// then it is seen again.
+OutputAway g_away = OutputAway::kNo;
+void Away(SbDecodeTargetGraphicsContextProvider* provider) {
+  using namespace starboard::shared::starboard::player::filter;
+  constexpr int64_t kFrame = 33'333;
+  HardwareVideoDecoder::away = [](int64_t) { return g_away; };
+  Clock clock;
+  std::unique_ptr<HardwareVideoDecoder> decoder(new HardwareVideoDecoder(kSbMediaVideoCodecVp9, provider));
+  auto algorithm = decoder->CreateAlgorithm();
+  VideoRendererImpl renderer(std::move(decoder), &clock, std::move(algorithm), nullptr);
+  bool prerolled = false;
+  renderer.Initialize([](SbPlayerError, const std::string&) { CHECK(false); }, [&] { prerolled = true; }, [] {});
+  int written = 0;
+  const auto screen = [&](int64_t step) {
+    if (renderer.CanAcceptMoreData()) renderer.WriteSamples(InputBuffers{Sample(written++ * kFrame, 64, 64)});
+    if (prerolled) clock.time += step;
+    renderer.GetCurrentDecodeTarget();
+  };
+  g_drawn.clear();
+  // The app opens at a video that the background player has: nothing is seen before the app has caught up.
+  g_away = OutputAway::kYes;
+  renderer.Seek(0);
+  CHECK(Wait([&] { screen(8'000); return clock.time > 800'000; }));
+  CHECK(g_drawn.empty());
+  g_away = OutputAway::kNo;
+  CHECK(Wait([&] { screen(1'000); return g_drawn.size() > 2; }));
+  CHECK(g_drawn[0] > 700'000);
+  // The HOME Menu. It is not known at once who plays.
+  CHECK(Wait([&] { screen(1'000); return clock.time > 1'500'000; }));
+  const size_t before = g_drawn.size();
+  const int64_t last = g_drawn.back();
+  g_away = OutputAway::kUnknown;
+  CHECK(Wait([&] { screen(1'000); return clock.time > last + 100'000; }));
+  g_away = OutputAway::kYes;
+  CHECK(Wait([&] { screen(8'000); return clock.time > last + 1'000'000; }) && g_drawn.size() == before);
+  g_away = OutputAway::kNo;
+  CHECK(Wait([&] { screen(1'000); return g_drawn.size() > before + 5; }));
+  printf("away: from %lld to %lld ms\n", (long long)(last / 1000), (long long)(g_drawn[before] / 1000));
+  CHECK(g_drawn[before] > last + 900'000);
+  for (size_t i = before + 1; i < g_drawn.size(); ++i) CHECK(g_drawn[i] - g_drawn[i - 1] <= 2 * kFrame);
+  // If it never gets there, it is seen all the same.
+  g_away = OutputAway::kYes;
+  const size_t count = g_drawn.size();
+  CHECK(Wait([&] { screen(1'000); return g_drawn.size() > count; }, 4000));
+  CHECK(Wait([&] { screen(1'000); return g_drawn.size() > count + 5; }, 1000));
+  g_away = OutputAway::kNo;
+}
+
+void Mix() {
+  for (const auto& [width, height] : {std::pair{64, 64}, std::pair{33, 17}}) {
+    const auto make = [w = width, h = height] { return starboard::scoped_refptr<Nv12Frame>(new Nv12Frame(0, w, h)); };
+    const auto from = make(), to = make(), mixed = make();
+    const int luma = from->stride * height, size = luma + from->stride * ((height + 1) / 2);
+    for (int i = 0; i < size; ++i) from->y()[i] = static_cast<uint8_t>(i * 7), to->y()[i] = static_cast<uint8_t>(255 - i * 3);
+    for (const int part : {0, 1, 100, 128, 254, 255}) {
+      Nv12Mix(from.get(), *to, part, mixed.get());
+      for (int i = 0; i < size; ++i) CHECK(mixed->y()[i] == (from->y()[i] * (255 - part) + to->y()[i] * part + 127) / 255);
+    }
+    Nv12Mix(nullptr, *to, 0, mixed.get());
+    for (int i = 0; i < size; ++i) CHECK(mixed->y()[i] == (i < luma ? 16 : 128));
+  }
+}
+
 // A video that resumes in the middle: the hardware starts at the key frame, but
 // the pictures before the position must not be seen, or they race by.
 void Resume(SbDecodeTargetGraphicsContextProvider* provider) {
@@ -279,6 +343,9 @@ int main() {
   g_refuse = 0;
   Resume(&provider);
   CHECK(!g_open);
+  Away(&provider);
+  CHECK(!g_open);
+  Mix();
   puts("video_test: ok");
   fflush(stdout);
   _exit(0);

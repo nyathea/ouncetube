@@ -9,7 +9,9 @@
 
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <iterator>
+#include <string>
 #include <vector>
 
 #include "avc.h"
@@ -28,6 +30,12 @@ constexpr u64 kWait = 5'000'000;                // ns
 constexpr int64_t kStuck = 3'000'000;           // us
 constexpr int64_t kLastFrameTimeout = 500'000;  // us
 constexpr int kMaxErrors = 10;
+constexpr int64_t kSuspended = 250'000;     // us, without a question from the screen.
+constexpr int64_t kWaitsAtMost = 2'000'000;  // For the sound. Then a picture that is wrong is better than none.
+constexpr int64_t kLateAtMost = 700'000;     // For the pictures themselves after that.
+constexpr int64_t kInTime = 60'000;
+constexpr int64_t kTurnsAbove = 300'000;     // Of the video. Less is not noticed.
+constexpr int64_t kTurns = 220'000, kTurnStep = 15'000;
 
 std::string Describe(Result rc) { return starboard::FormatString("%04d-%04d", 2000 + R_MODULE(rc), R_DESCRIPTION(rc)); }
 
@@ -172,6 +180,8 @@ class HardwareVideoDecoder::Session {
   int pending_ = 0, errors_ = 0;
   int64_t progress_ = 0;
 };
+
+OutputAway (*HardwareVideoDecoder::away)(int64_t) = AudioOutputAway;
 
 HardwareVideoDecoder::HardwareVideoDecoder(SbMediaVideoCodec codec, SbDecodeTargetGraphicsContextProvider* provider)
     : codec_(codec), provider_(provider) {}
@@ -404,12 +414,63 @@ void HardwareVideoDecoder::Run() {
 
 SbDecodeTarget HardwareVideoDecoder::GetCurrentDecodeTarget() {
   std::lock_guard<std::mutex> lock(picked_mutex_);
-  if (picked_) {
+  LookWhoPlays();
+  const int64_t now = starboard::CurrentMonotonicTime();
+  const bool is_new = picked_ != nullptr;
+  if (is_new) {
+    const bool was_away = away_since_ && now - away_until_ < kWaitsAtMost;
+    if (away(resumed_at_) != OutputAway::kYes) away_since_ = 0;  // Else it goes on without waiting.
+    if (was_away && (!last_ || std::abs(picked_->timestamp() - last_->timestamp()) > kTurnsAbove)) {
+      const auto& next = static_cast<const Nv12Frame&>(*picked_);
+      const auto* const last = static_cast<const Nv12Frame*>(last_.get());
+      if (!last || (last->width == next.width && last->height == next.height)) {
+        from_ = last_;
+        mixed_ = new Nv12Frame(next.timestamp(), next.width, next.height);
+        turns_since_ = now;
+      }
+    }
+    if (shown_at_ && now - shown_at_ > 100'000)
+      SB_LOG(INFO) << "The picture stood still for " << (now - shown_at_) / 1000 << " ms, then " << (picked_->timestamp() - last_->timestamp()) / 1000
+                   << " ms later in the video" << (was_away ? ", where the background player was" : "");
+    shown_at_ = now;
     shown_ = picked_->timestamp();
-    target_ = DecodeTargetUpdate(provider_, static_cast<const Nv12Frame&>(*picked_), target_);
+    last_ = picked_;
     picked_ = nullptr;
   }
+  if (mixed_ && now - turns_since_ >= kTurns) {
+    mixed_ = nullptr;
+    from_ = nullptr;
+    target_ = DecodeTargetUpdate(provider_, static_cast<const Nv12Frame&>(*last_), target_);
+  } else if (mixed_ && (is_new || now - mixed_at_ >= kTurnStep)) {
+    mixed_at_ = now;
+    Nv12Mix(static_cast<const Nv12Frame*>(from_.get()), static_cast<const Nv12Frame&>(*last_), static_cast<int>((now - turns_since_) * 256 / kTurns), mixed_.get());
+    target_ = DecodeTargetUpdate(provider_, *mixed_, target_);
+  } else if (is_new) {
+    target_ = DecodeTargetUpdate(provider_, static_cast<const Nv12Frame&>(*last_), target_);
+  }
   return SbDecodeTargetIsValid(target_) ? DecodeTargetCopy(target_) : kSbDecodeTargetInvalid;
+}
+
+// With picked_mutex_, whenever the screen asks.
+void HardwareVideoDecoder::LookWhoPlays() {
+  const int64_t now = starboard::CurrentMonotonicTime();
+  if (asked_at_ && now - asked_at_ > kSuspended) resumed_at_ = now;
+  asked_at_ = now;
+  if (away(resumed_at_) != OutputAway::kYes) return;
+  if (!away_since_) away_since_ = now;
+  away_until_ = now;
+}
+
+// With picked_mutex_. Whether `next` must not be seen yet.
+bool HardwareVideoDecoder::Waits(const VideoFrame& next, starboard::shared::starboard::player::filter::MediaTimeProvider* time) {
+  const int64_t now = starboard::CurrentMonotonicTime();
+  const OutputAway is_away = away(resumed_at_);
+  if (is_away == OutputAway::kUnknown) return true;
+  if (is_away == OutputAway::kYes) return now - away_since_ < kWaitsAtMost;
+  if (!away_since_ || now - away_until_ > kLateAtMost) return false;
+  bool playing, ended, underflow;
+  double rate;
+  return next.timestamp() < time->GetCurrentMediaTime(&playing, &ended, &underflow, &rate) - kInTime;
 }
 
 // Cobalt's choice, told to the decoder. The decoder cannot choose: after a seek
@@ -421,9 +482,13 @@ class HardwareVideoDecoder::Algorithm : public starboard::shared::starboard::pla
   // There is no sink, so nobody else wants to draw.
   void Render(MediaTimeProvider* time, std::list<starboard::scoped_refptr<VideoFrame>>* frames,
               VideoRendererSink::DrawFrameCB) override {
-    cobalt_.Render(time, frames, [this](const starboard::scoped_refptr<VideoFrame>& frame, int64_t) {
+    {
       std::lock_guard<std::mutex> lock(decoder_->picked_mutex_);
-      if (frame->timestamp() != decoder_->shown_) decoder_->picked_ = frame;
+      decoder_->LookWhoPlays();
+    }
+    cobalt_.Render(time, frames, [this, time](const starboard::scoped_refptr<VideoFrame>& frame, int64_t) {
+      std::lock_guard<std::mutex> lock(decoder_->picked_mutex_);
+      if (frame->timestamp() != decoder_->shown_ && !decoder_->Waits(*frame, time)) decoder_->picked_ = frame;
       return VideoRendererSink::kNotReleased;
     });
   }

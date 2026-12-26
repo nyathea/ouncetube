@@ -96,6 +96,10 @@ image named `ouncevk:latest`, from `switch2/toolchain/Dockerfile` of
 | `FRAME_MS=200` | Saves pictures more often than each second |
 | `BIG=1`, `BIG=only` | Allows the videos that the console can play, or only 4K |
 | `KEYS=8:A,10:Down/2000` | Presses buttons: second, name, milliseconds |
+| `BACKGROUND=dQw4w9WgXcQ,90000` | What the background player has at the start: video, milliseconds. It needs `background_play=on` in `build/run/storage/settings` |
+| `HOME_AT=9:5` | When the HOME Menu is open, as second:seconds. The app stands still meanwhile |
+| `SLEEP_AT=9.4:3` | When the console sleeps, as second:seconds. For the app to stand still, too, use `HOME_AT`. With `POWER_MENU=1` it stays awake |
+| `OVERLAY=14:3/0,20:6/60000` | What the overlay sends, as second:action/value: here pause, then go to 1:00. See `src/background/protocol.h` |
 
 ## Logs
 
@@ -128,6 +132,45 @@ one ends the process when the app returns, which the console reports as a crash.
 are in the process's memory: `src/loader/forwarder.cc` looks there, and then `Leave()` asks the
 console to close the app (`__nx_applet_exit_mode`). With "Return to hbmenu on exit" in the
 forwarder, or from the homebrew menu, OunceTube returns as before.
+
+## Background play
+
+A kaiHEN plugin (`src/background`) plays the sound of the video when the app is suspended by
+the HOME Menu or closed, from YouTube's HLS as a guest. Only one program has a sound output at
+a time, as SW2Tide does it: while background play is on, the app sends its sound to the plugin,
+1024 frames at a time (`src/sb/audio_output.cc`). When nothing has come for 45 ms, the app is
+suspended, and the plugin plays its own stream from there on. Its log is `background.log` next to the app's.
+
+When the app is back, the page (`mods/features/backgroundPlay.js`) opens the video about where the plugin
+will be once it can play, by how long that took last time. The place that YouTube has saved for an account
+counts more than the address. So the page changes that in YouTube's answer, and where the answer comes
+another way, as it does with an account, it jumps before anything of the video is loaded. After less than
+2 s in the HOME Menu it need not jump. If the video is ahead, the plugin plays exactly until there. If it is
+behind, the plugin takes the app's sound without playing it (`Player::Sound`), and joins when the app has
+caught up and has enough buffered. `src/sb/refill.h` makes that faster.
+
+Nobody should see the video race there. So the picture stands still while the plugin plays another place than
+the app (`AudioOutputAway`), and then dissolves into the one that belongs to the sound (`src/sb/video_decoder.cc`).
+"The picture stood still" in `cobalt.log` tells for how long.
+
+A plugin is not suspended when the console sleeps, and the console's audio puts its volume
+control away before it stops the sound. So the plugin registers with `psc:m`, before audio in
+the order, closes its sound output when asked, and waits 2 s after the console is awake. The
+sound gets loud before that already, so it also closes it as soon as the power button is down,
+and opens it again if the console stays awake. It lives in the memory of the system, where kaiHEN
+needs room to reload itself: it takes 12 MB at most and leaves 16 MB. The log has both.
+
+The sound processor has 256 buffers for all that plays on the console, and stops the console (2153-1543,
+"audio") when it runs out. That was seen twice, with games that were opened and closed while the plugin played.
+Why is not known. `auddmg:u` could tell how many are free, but closes the connection when it is asked (0xf601).
+
+The plugin's server has 16 connections (`third_party/libkaihen/source/plugin_server.cpp`). An overlay
+and an app that returns to the homebrew menu leave their process running, so they must close theirs, or
+the 16 run out and nobody reaches the plugin any more. As others may forget it, the plugin closes the one
+that was quiet for longest when they are all taken ("Connections" in the log), and `client.cc` connects again.
+
+`src/overlay` has the controls for Ultrahand. Both are in the NRO, and the setting installs and
+removes them (`src/loader/background.cc`).
 
 ## Undocking
 
@@ -209,6 +252,8 @@ setting of their own, as their server needs the video's ID.
 | --- | --- |
 | `assets` | The icon: 256x256 JPEG for the NRO, and the SVG it was drawn from |
 | `src/loader` | Maps, links and starts the image |
+| `src/background` | The background player, a kaiHEN plugin |
+| `src/overlay` | Its controls, an Ultrahand overlay |
 | `src/sb` | Starboard parts that both platforms share |
 | `src/switch`, `src/linux` | Platform parts |
 | `third_party/cobalt25/starboard/content/fonts` | Cobalt's fonts, for the package |

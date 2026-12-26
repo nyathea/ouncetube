@@ -3,10 +3,14 @@
 #pragma once
 #include <string>
 
+enum class BackgroundResume { kOff, kVideo, kMini };
+
 struct Settings {
   int quality_docked = 2160;  // Lines. Handheld always has 1080, and a TV its own limit.
   int jit = -1;               // 1, 0, or -1: as built.
   bool hz120 = false;         // Asks for a 120 Hz screen.
+  bool background_play = false;  // See background.h.
+  BackgroundResume background_resume = BackgroundResume::kVideo;  // What the app opens, if a video plays there.
 };
 
 // From any thread. The page can change them while the app runs.

@@ -12,6 +12,7 @@
 
 #include <string>
 
+#include "background.h"
 #include "crash.h"
 #include "image.h"
 #include "keys.h"
@@ -27,6 +28,7 @@ bool PlatformInitialize() {
 }
 // What the console's loader would find when we return to it.
 void PlatformFinish() {
+  BackgroundLeave(!UpdateRestart());
   SB_LOG(INFO) << LeaveEndThreads(1'000'000) << " of Cobalt's threads did not end";
   int count = 0;
   if (DIR* tasks = opendir("/proc/self/task")) {

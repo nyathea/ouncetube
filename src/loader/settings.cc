@@ -10,6 +10,7 @@
 #include <mutex>
 #include <sstream>
 
+#include "background.h"
 #include "code_memory.h"
 #include "platform.h"
 #include "platform_media.h"
@@ -28,6 +29,10 @@ bool Number(const std::string& text, int* value) {
   if (text.empty() || text.size() > 6 || text.find_first_not_of("0123456789") != std::string::npos) return false;
   *value = atoi(text.c_str());
   return true;
+}
+
+const char* Name(BackgroundResume resume) {
+  return resume == BackgroundResume::kOff ? "off" : resume == BackgroundResume::kMini ? "mini" : "video";
 }
 
 bool Set(const std::string& name, const std::string& value, Settings* s) {
@@ -51,13 +56,26 @@ bool Set(const std::string& name, const std::string& value, Settings* s) {
     s->hz120 = value == "on";
     return true;
   }
+  if (name == "background_play") {
+    if (value != "on" && value != "off") return false;
+    s->background_play = value == "on";
+    return true;
+  }
+  if (name == "background_resume") {
+    for (BackgroundResume resume : {BackgroundResume::kOff, BackgroundResume::kVideo, BackgroundResume::kMini}) {
+      if (value != Name(resume)) continue;
+      s->background_resume = resume;
+      return true;
+    }
+  }
   return false;
 }
 
 // A line "name=value" for each. JIT has none while nobody chose it.
 std::string Text(const Settings& s) {
   std::stringstream text;
-  text << "max_quality_docked=" << s.quality_docked << "\n120hz=" << (s.hz120 ? "on" : "off") << '\n';
+  text << "max_quality_docked=" << s.quality_docked << "\n120hz=" << (s.hz120 ? "on" : "off") << "\nbackground_play=" << (s.background_play ? "on" : "off")
+       << "\nbackground_resume=" << Name(s.background_resume) << '\n';
   if (s.jit >= 0) text << "jit=" << (s.jit ? "on" : "off") << '\n';
   return text.str();
 }
@@ -72,6 +90,7 @@ bool Change(const std::string& name, const std::string& value) {
   const std::string text = Text(changed);
   const bool ok = SbFileAtomicReplace(Path().c_str(), text.data(), text.size());
   SB_LOG(INFO) << "Setting " << name << " = " << value << (ok ? "" : ", but cannot save it");
+  if (name == "background_play") BackgroundApply();
   return ok;
 }
 }  // namespace

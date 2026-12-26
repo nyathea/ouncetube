@@ -18,6 +18,9 @@ class Nv12Frame : public starboard::shared::starboard::player::filter::VideoFram
   const std::unique_ptr<uint8_t[]> pixels;
 };
 
+// `part` of 256 of `to`, the rest is `from`, or black. All have the same size.
+void Nv12Mix(const Nv12Frame* from, const Nv12Frame& to, int part, Nv12Frame* mixed);
+
 struct SbDecodeTargetPrivate {
   struct Data : public starboard::RefCountedThreadSafe<Data> {
     SbDecodeTargetInfo info = {};

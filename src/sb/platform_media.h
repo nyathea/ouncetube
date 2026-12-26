@@ -14,6 +14,8 @@ bool PlatformAudioOpen();
 void PlatformAudioClose();
 // Queues one period. The caller keeps to kAudioPeriods.
 bool PlatformAudioPlay(const int16_t* samples);
+// From now on nothing is heard, though everything goes on.
+void AudioSilent();
 // Waits until the device finished a period, at most 100 ms. Returns how many.
 int PlatformAudioWait();
 // The microphone: kAudioRate, one channel, 16 bits.

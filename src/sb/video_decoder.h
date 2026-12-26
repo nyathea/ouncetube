@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "audio_output.h"
 #include "decode_target.h"
 #include "starboard/shared/starboard/player/filter/video_decoder_internal.h"
 #include "starboard/shared/starboard/player/filter/video_render_algorithm.h"
@@ -29,6 +30,8 @@ class HardwareVideoDecoder : public starboard::shared::starboard::player::filter
   void WriteEndOfStream() override;
   void Reset() override;
   SbDecodeTarget GetCurrentDecodeTarget() override;
+
+  static OutputAway (*away)(int64_t since);  // AudioOutputAway(). For tests.
 
   // Picks the picture for GetCurrentDecodeTarget(). For the renderer that owns
   // this decoder.
@@ -51,6 +54,8 @@ class HardwareVideoDecoder : public starboard::shared::starboard::player::filter
   void Deliver(Session* session);
   void SendStatus(const starboard::scoped_refptr<VideoFrame>& frame);
   void Fail(const std::string& message);
+  void LookWhoPlays();
+  bool Waits(const VideoFrame& next, starboard::shared::starboard::player::filter::MediaTimeProvider* time);
 
   const SbMediaVideoCodec codec_;
   SbDecodeTargetGraphicsContextProvider* const provider_;
@@ -70,5 +75,13 @@ class HardwareVideoDecoder : public starboard::shared::starboard::player::filter
   std::mutex picked_mutex_;
   starboard::scoped_refptr<VideoFrame> picked_;  // Until target_ holds it.
   int64_t shown_ = -1;                           // The time of the one that target_ holds.
+  int64_t shown_at_ = 0;
   SbDecodeTarget target_ = kSbDecodeTargetInvalid;
+  // While the background player is the one that is heard, the picture stands still. Then it turns into the one that
+  // belongs to the sound, so that nobody sees the video race there.
+  int64_t asked_at_ = 0, resumed_at_ = 0;                 // Of the screen. It does not ask while the app is suspended.
+  int64_t away_since_ = 0, away_until_ = 0;               // 0: not since the last picture.
+  starboard::scoped_refptr<VideoFrame> last_, from_;      // What target_ holds, and what it turns from: null is black.
+  starboard::scoped_refptr<Nv12Frame> mixed_;             // Null: it does not turn.
+  int64_t turns_since_ = 0, mixed_at_ = 0;
 };

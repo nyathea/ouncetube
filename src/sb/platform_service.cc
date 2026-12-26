@@ -5,6 +5,7 @@
 
 #include <string>
 
+#include "background.h"
 #include "exit.h"
 #include "keyboard.h"
 #include "platform_media.h"
@@ -36,6 +37,7 @@ Answer Find(const char* name) {
   if (!strcmp(name, kScreen)) return [](const std::string&) { return VideoLimit(); };
   if (!strcmp(name, kSettingsService)) return SettingsMessage;
   if (!strcmp(name, kExitService)) return ExitMessage;
+  if (!strcmp(name, kBackgroundService)) return BackgroundMessage;
   if (!strcmp(name, kUpdateService) && !PlatformAppFile().empty()) return UpdateMessage;
   return nullptr;
 }

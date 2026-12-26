@@ -36,6 +36,8 @@ PLAYER := $(filter-out %test.cc %test_internal.cc %/player_get_preferred_output_
 # The lists of the libraries' own build files.
 OPUS := $(addprefix third_party/opus/,$(shell sed -n '/^static_library("opus")/,/^  \]/s/^ *"\(src.*\.c\)",/\1/p' third_party/opus/BUILD.gn)) $(wildcard third_party/opus/src/silk/float/*.c)
 OWN := $(wildcard src/loader/*.cc src/sb/*.cc src/$(PLATFORM)/*.cc)
+# On the console the background player is a program of its own.
+OWN += $(if $(filter linux,$(PLATFORM)),$(wildcard src/background/*.cc),src/background/switch/client.cc)
 OTHER := $S/shared/gles/system_gles3.cc $S/stub/application_stub.cc $S/stub/configuration_constants.cc $(addprefix $S/shared/nouser/,user_get_current.cc user_internal.cc)
 
 ifeq ($(PLATFORM),linux)
@@ -63,6 +65,8 @@ POSIX := $(filter-out $(addprefix %/,$(SWITCH_REPLACES)),$(POSIX))
 FLAGS := $(ARCH) -D__SWITCH__ -D__SWITCH2__ -D_GNU_SOURCE -DSSIZE_MAX=__PTRDIFF_MAX__ -DSOL_TCP=IPPROTO_TCP -I$(DEVKITPRO)/portlibs/switch2/include -I$(LIBNX)/include -Isrc/switch/include -ffunction-sections
 LIBS := -specs=$(DEVKITPRO)/libounce/switch.specs $(ARCH) -L$(DEVKITPRO)/portlibs/switch2/lib -L$(LIBNX)/lib -lEGL -lkaihen $(DEVKITPRO)/portlibs/switch/lib/libcurl.a $(DEVKITPRO)/portlibs/switch/lib/libz.a -lnx -Wl,--gc-sections -Wl,--wrap=pthread_create -Wl,--wrap=__nx_win_exit
 GOAL := $B/ouncetube.nro
+include src/background/switch/plugin.mk
+include src/overlay/overlay.mk
 $B/$S/shared/posix/socket_send_to.o: CXXFLAGS += -include src/switch/send_to.h -Dsendto=SendTo
 endif
 
@@ -79,6 +83,8 @@ DEFINES := -DSB_API_VERSION=15 -DSTARBOARD -DSTARBOARD_IMPLEMENTATION -DCOBALT_B
 	$(foreach t,CHAR:1 DOUBLE:8 ENUM:4 FLOAT:4 INT:4 LLONG:8 SHORT:2,-DSB_SIZE_OF_$(subst :,=,$t))
 CXXFLAGS := -std=gnu++17 -O2 -g -fsigned-char -include time.h -MMD -MP $(FLAGS) $(DEFINES) -I$(SB) -I. -Isrc/loader -Isrc/sb
 $B/src/%.o: CXXFLAGS += -Wall
+# Before the devkit's, which is older.
+$B/src/switch/background.o $B/src/background/switch/client.o: CXXFLAGS := -I$(KAIHEN)/include $(CXXFLAGS)
 VERSIONED := $(addprefix $B/src/,switch/platform.o switch/fetch.o loader/update.o)
 $(VERSIONED): CXXFLAGS += -DVERSION='"$(VERSION)"'
 $(VERSIONED) $B/ouncetube.nacp: build/version
@@ -94,6 +100,7 @@ $B/jit: FORCE
 	@mkdir -p $B
 	@echo $(JIT) | cmp -s - $@ || echo $(JIT) > $@
 $(patsubst %.cc,$B/%.o,$(PLAYER)): CXXFLAGS += -include src/sb/player_thread.h -DPLAYER_THREADS
+$B/$S/shared/starboard/player/filter/audio_renderer_internal_pcm.o: CXXFLAGS += -include src/sb/refill.h
 $B/$S/shared/gles/system_gles3.o: CXXFLAGS += -DSbGetGlesInterface=SystemGlesInterface
 $B/$S/shared/pthread/condition_variable_wait.o: CXXFLAGS += -DSbConditionVariableWait=RawConditionVariableWait
 $B/$S/shared/pthread/condition_variable_wait_timed.o: CXXFLAGS += -DSbConditionVariableWaitTimed=RawConditionVariableWaitTimed
@@ -122,7 +129,7 @@ FFMPEG := build/ffmpeg-$(PLATFORM)/out
 LIBS := -L$(FFMPEG)/lib -lavcodec -lavutil $(LIBS) -lm
 # For src/sb/rom_files.cc.
 LIBS += -Wl,--wrap=open -Wl,--wrap=stat -Wl,--wrap=opendir
-$B/src/sb/aac_decoder.o: CXXFLAGS += -isystem $(FFMPEG)/include
+$B/src/sb/aac_decoder.o $B/src/background/aac.o: CXXFLAGS += -isystem $(FFMPEG)/include
 $B/libstubs.a: $(STUB_OBJECTS)
 	@rm -f $@
 	@$(or $(AR),ar) rcs $@ $^
@@ -161,11 +168,16 @@ R := build/romfs
 # Those that GitHub's servers use now, and their likely next ones: Sectigo and
 # USERTrust, ISRG (Let's Encrypt) and DigiCert.
 UPDATE_CERTIFICATES := da0cfd1d 9046744a f30dd6ad fc5a8f99 4042bcee 0b9bc432 607986c7
+# Google's own, and GlobalSign's, which also vouches for them.
+BACKGROUND_CERTIFICATES := 1001acf7 626dceaf 0a775a30 a3418fda 5ad8a5d6 b0e59380
+BACKGROUND := build/switch/background/ouncetube.nso build/switch/overlay/ouncetube.ovl
 SPLASH := content/web/cobalt/browser/splash_screen
 # SOURCES.txt names the submodule's commit.
-build/romfs.done: Makefile build/version $(PAGE_SCRIPTS) src/loader/offline.js tools/make_splash.py tools/make_sources.py tools/unpack_font.js tools/deps.sh
+build/romfs.done: Makefile build/version $(PAGE_SCRIPTS) src/loader/offline.js tools/make_splash.py tools/make_sources.py tools/unpack_font.js tools/deps.sh $(BACKGROUND)
 	rm -rf $R
-	mkdir -p $R/licenses
+	mkdir -p $R/licenses $R/background
+	cp $(BACKGROUND) $R/background/
+	cat $(BACKGROUND_CERTIFICATES:%=$(RELEASE)/content/ssl/certs/%.0) > $R/background/google.pem
 	cp -Rf $(RELEASE)/content $R/
 	cp $(RELEASE)/manifest.json $R/  # Has the version, for the user agent.
 	cat $(UPDATE_CERTIFICATES:%=$(RELEASE)/content/ssl/certs/%.0) > $R/update.pem
@@ -187,6 +199,9 @@ build/romfs.done: Makefile build/version $(PAGE_SCRIPTS) src/loader/offline.js t
 	cp third_party/curl/COPYING $R/licenses/curl.txt
 	sed -n '/^  Copyright/,/^\*\//p' src/linux/include/zlib.h | sed '$$d' > $R/licenses/zlib.txt
 	cp $(or $(FFMPEG_SOURCE),deps/FFmpeg)/COPYING.LGPLv2.1 $R/licenses/FFmpeg.txt
+	cp $(KAIHEN)/LICENSE $R/licenses/libkaihen.txt
+	cat $(ULTRA)/LICENSE $(ULTRA)/SUB_LICENSE > $R/licenses/libultrahand.txt
+	sed -n '/^ALTERNATIVE A/,/^SOFTWARE/p' third_party/stb/stb_image.h > $R/licenses/stb_image.txt
 	python3 -I tools/make_sources.py $(VERSION) > $R/licenses/SOURCES.txt
 	touch $@
 # Everything for the SD card.
@@ -206,7 +221,11 @@ $B/egl_test $B/input_test $B/redact_test $B/quiet_test $B/forwarder_test $B/upda
 # With a decoder of its own.
 $B/video_test: tests/video_test.cc $(OBJECTS) $B/libstubs.a
 	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o %/linux/video_decoder.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
-test: $B/settings_test $B/rom_files_test $B/platform_error_test $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/quiet_test $B/forwarder_test $B/update_test $B/size_test $B/storage_test
+# It has a background player of its own.
+$B/background_test: tests/background_test.cc $(OBJECTS) $B/libstubs.a
+	@$(CXX) $(CXXFLAGS) $< tests/fake/platform.cc $(filter-out %/loader/main.o %/linux/platform.o %/linux/background.o,$(OBJECTS)) $B/libstubs.a $(LIBS) -o $@
+test: $B/background_test $B/settings_test $B/rom_files_test $B/platform_error_test $B/keyboard_test $B/microphone_test $B/leave_test $B/jit_test $B/egl_test $B/clock_test $B/aac_test $B/sound_test $B/video_test $B/memory_test $B/waiter_test $B/root_test $B/input_test $B/redact_test $B/quiet_test $B/forwarder_test $B/update_test $B/size_test $B/storage_test
+	$B/background_test
 	$B/settings_test
 	$B/rom_files_test
 	$B/platform_error_test
